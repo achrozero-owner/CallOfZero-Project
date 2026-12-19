@@ -168,10 +168,14 @@ function displayRequestStatus(username, status) {
 
     requestStatusUsername.textContent = username;
 
-    requestStatusText.textContent =
-        "Status: " + normalizedStatus.toUpperCase();
+    requestStatusText.className = "status";
 
-    requestStatusText.className = "status " + normalizedStatus;
+    const statusValue = document.createElement("span");
+    statusValue.className = "status-value " + normalizedStatus;
+    statusValue.textContent = normalizedStatus.toUpperCase();
+
+    requestStatusText.textContent = "Status: ";
+    requestStatusText.appendChild(statusValue);
 
     requestStatusBox.hidden = false;
 
