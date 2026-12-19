@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#070d17">
     <title>Call Of Zero</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="/style.css">
     <script src="/main.js" defer></script>
 </head>
@@ -33,7 +34,6 @@
             <div class="separator"></div>
             <h3>RELEASE NOTES</h3>
             <p id="releaseNotes" class="release-notes">Loading...</p>
-
             <button id="downloadButton" class="button primary" disabled>
                 DOWNLOAD APK
             </button>
@@ -52,10 +52,7 @@
                 REQUEST LOWTEX
             </button>
 
-            <div id="requestStatusBox" class="request-status-box" hidden>
-                <h3 id="requestStatusUsername"></h3>
-                <p id="requestStatusText" class="status"></p>
-            </div>
+            <div id="requestStatusList" class="request-status-list"></div>
         </section>
     </main>
 
@@ -79,13 +76,11 @@
         aria-labelledby="downloadTitle">
 
         <div class="popup-content download-popup-content">
-
             <h2 id="downloadTitle">
                 DOWNLOADING APK
             </h2>
 
-            <div id="downloadPercent"
-                class="download-percent">
+            <div id="downloadPercent" class="download-percent">
                 0%
             </div>
 
@@ -100,19 +95,11 @@
                 <div id="downloadProgressFill"
                     class="download-progress-fill">
                 </div>
-
             </div>
 
             <div class="download-info">
-
-                <span id="downloadSize">
-                    0 MB / -- MB
-                </span>
-
-                <span id="downloadSpeed">
-                    0 MB/s
-                </span>
-
+                <span id="downloadSize">0 MB / -- MB</span>
+                <span id="downloadSpeed">0 MB/s</span>
             </div>
 
             <p id="downloadError"
@@ -121,14 +108,10 @@
                 hidden>
             </p>
 
-            <button id="cancelDownload"
-                class="button neutral">
+            <button id="cancelDownload" class="button neutral">
                 CANCEL DOWNLOAD
             </button>
-
         </div>
-
     </dialog>
-
 </body>
 </html>
