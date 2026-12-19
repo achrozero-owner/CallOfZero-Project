@@ -14,6 +14,11 @@ const popupUsername = document.getElementById("popupUsername");
 const popupStatus = document.getElementById("popupStatus");
 const popupClose = document.getElementById("popupClose");
 
+const requestRemovePopup = document.getElementById("requestRemovePopup");
+const requestRemoveMessage = document.getElementById("requestRemoveMessage");
+const cancelRequestRemove = document.getElementById("cancelRequestRemove");
+const confirmRequestRemove = document.getElementById("confirmRequestRemove");
+
 const downloadPopup = document.getElementById("downloadPopup");
 const downloadTitle = document.getElementById("downloadTitle");
 const downloadPercent = document.getElementById("downloadPercent");
@@ -34,6 +39,7 @@ let downloading = false;
 let savedRequests = [];
 let checkingRequests = false;
 let downloadController = null;
+let selectedRequestUsername = null;
 
 async function api(url, data) {
     const options = {
@@ -229,7 +235,13 @@ function renderRequestStatuses() {
         removeButton.appendChild(createTrashIcon());
 
         removeButton.addEventListener("click", () => {
-            removeRequestBox(request.username);
+            selectedRequestUsername = request.username;
+
+            requestRemoveMessage.textContent =
+                "Remove the request box for " +
+                request.username + "?";
+
+            requestRemovePopup.showModal();
         });
 
         const username = document.createElement("h3");
@@ -703,6 +715,23 @@ requestButton.addEventListener("click", requestLowTex);
 
 popupClose.addEventListener("click", () => {
     popup.close();
+});
+
+cancelRequestRemove.addEventListener("click", () => {
+    requestRemovePopup.close();
+});
+
+confirmRequestRemove.addEventListener("click", () => {
+    if (!selectedRequestUsername) return;
+
+    const username = selectedRequestUsername;
+
+    requestRemovePopup.close();
+    removeRequestBox(username);
+});
+
+requestRemovePopup.addEventListener("close", () => {
+    selectedRequestUsername = null;
 });
 
 document.addEventListener("visibilitychange", () => {
