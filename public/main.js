@@ -4,7 +4,11 @@ const releaseNotes = document.getElementById("releaseNotes");
 const downloadButton = document.getElementById("downloadButton");
 const usernameInput = document.getElementById("username");
 const requestButton = document.getElementById("requestButton");
-const statusButton = document.getElementById("statusButton");
+
+const requestStatusBox = document.getElementById("requestStatusBox");
+const requestStatusUsername = document.getElementById("requestStatusUsername");
+const requestStatusText = document.getElementById("requestStatusText");
+
 const popup = document.getElementById("popup");
 const popupIcon = document.getElementById("popupIcon");
 const popupTitle = document.getElementById("popupTitle");
@@ -23,10 +27,14 @@ const downloadSpeed = document.getElementById("downloadSpeed");
 const downloadError = document.getElementById("downloadError");
 const cancelDownload = document.getElementById("cancelDownload");
 
+const REQUEST_STORAGE_KEY = "coz_lowtex_request";
+
 let downloadUrl = "";
 let busy = false;
 let downloading = false;
 let downloadController = null;
+let savedRequest = null;
+let checkingRequestStatus = false;
 
 async function api(url, data) {
     const options = {
@@ -128,7 +136,6 @@ function showPopup(title, message, username, status, type) {
 function setBusy(value) {
     busy = value;
     requestButton.disabled = value;
-    statusButton.disabled = value;
     usernameInput.disabled = value;
 }
 
@@ -152,6 +159,91 @@ function getUsername() {
     return username;
 }
 
+function displayRequestStatus(username, status) {
+    const normalizedStatus = String(status || "").toLowerCase();
+
+    if (!["pending", "approved", "denied"].includes(normalizedStatus)) {
+        return;
+    }
+
+    requestStatusUsername.textContent = username;
+
+    requestStatusText.textContent =
+        "Status: " + normalizedStatus.toUpperCase();
+
+    requestStatusText.className = "status " + normalizedStatus;
+
+    requestStatusBox.hidden = false;
+
+    savedRequest = {
+        username,
+        status: normalizedStatus
+    };
+
+    try {
+        localStorage.setItem(
+            REQUEST_STORAGE_KEY,
+            JSON.stringify(savedRequest)
+        );
+    } catch (error) {
+    }
+}
+
+function restoreRequestStatus() {
+    try {
+        const stored = localStorage.getItem(REQUEST_STORAGE_KEY);
+
+        if (!stored) return;
+
+        const request = JSON.parse(stored);
+
+        if (
+            typeof request.username === "string" &&
+            ["pending", "approved", "denied"].includes(request.status)
+        ) {
+            savedRequest = request;
+
+            displayRequestStatus(
+                request.username,
+                request.status
+            );
+
+            refreshRequestStatus();
+        }
+
+    } catch (error) {
+        savedRequest = null;
+    }
+}
+
+async function refreshRequestStatus() {
+    if (!savedRequest || checkingRequestStatus) return;
+
+    checkingRequestStatus = true;
+
+    const username = savedRequest.username;
+
+    try {
+        const result = await api("/api/lowtex/status", {
+            username
+        });
+
+        if (
+            result.username &&
+            result.username.toLowerCase() === username.toLowerCase()
+        ) {
+            displayRequestStatus(
+                result.username,
+                result.status
+            );
+        }
+
+    } catch (error) {
+    } finally {
+        checkingRequestStatus = false;
+    }
+}
+
 async function requestLowTex() {
     if (busy) return;
 
@@ -167,10 +259,15 @@ async function requestLowTex() {
             username
         });
 
+        displayRequestStatus(
+            result.username || username,
+            result.status
+        );
+
         showPopup(
             "REQUEST SUBMITTED",
             "Your LowTex request has been submitted successfully.",
-            result.username,
+            result.username || username,
             result.status,
             "success"
         );
@@ -187,54 +284,6 @@ async function requestLowTex() {
     } finally {
         setBusy(false);
         requestButton.textContent = "REQUEST LOWTEX";
-    }
-}
-
-async function checkStatus() {
-    if (busy) return;
-
-    const username = getUsername();
-
-    if (!username) return;
-
-    setBusy(true);
-    statusButton.textContent = "CHECKING...";
-
-    try {
-        const result = await api("/api/lowtex/status", {
-            username
-        });
-
-        const messages = {
-            pending: "Your request is waiting for staff approval.",
-            approved: "Your LowTex request has been approved.",
-            denied: "Your LowTex request has been denied."
-        };
-
-        showPopup(
-            "REQUEST STATUS",
-            messages[result.status] || "",
-            result.username,
-            result.status,
-            result.status === "approved"
-                ? "success"
-                : result.status === "pending"
-                    ? "warning"
-                    : "info"
-        );
-
-    } catch (error) {
-        showPopup(
-            "STATUS UNAVAILABLE",
-            error.message,
-            username,
-            "",
-            "warning"
-        );
-
-    } finally {
-        setBusy(false);
-        statusButton.textContent = "CHECK REQUEST STATUS";
     }
 }
 
@@ -551,16 +600,29 @@ downloadPopup.addEventListener("cancel", event => {
 });
 
 requestButton.addEventListener("click", requestLowTex);
-statusButton.addEventListener("click", checkStatus);
 
 popupClose.addEventListener("click", () => {
     popup.close();
 });
+
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+        refreshRequestStatus();
+    }
+});
+
+restoreRequestStatus();
 
 loadVersion();
 
 setInterval(() => {
     if (!document.hidden && !downloading) {
         loadVersion();
+    }
+}, 60000);
+
+setInterval(() => {
+    if (!document.hidden) {
+        refreshRequestStatus();
     }
 }, 60000);
