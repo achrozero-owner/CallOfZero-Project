@@ -870,11 +870,14 @@ footer {
 
 .pending-player-message {
     color: var(--white);
-    font-size: 13px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: center;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    margin: 8px 0;
-    padding: 10px;
-    background: var(--bg);
-    border: 1px solid var(--border);
+    margin: 12px 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
 }
