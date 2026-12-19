@@ -12,7 +12,6 @@ const { pool, initDatabase } = require("./database");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-
 const STAFF_USERNAME = process.env.STAFF_USERNAME;
 const STAFF_PASSWORD = process.env.STAFF_PASSWORD;
 const SESSION_SECRET = process.env.SESSION_SECRET;
@@ -23,7 +22,6 @@ const GITHUB_REPO = process.env.GITHUB_REPO ||
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH || "main";
 const GITHUB_GRAPHICS_PATH =
     process.env.GITHUB_GRAPHICS_PATH || "graphics.json";
-
 const VERSION_URL =
     "https://raw.githubusercontent.com/achrozero-owner/callofzero-server/main/version.js";
 
@@ -71,7 +69,6 @@ async function readGraphics() {
     }
 
     const file = await response.json();
-
     const content = Buffer.from(
         file.content,
         "base64"
@@ -247,6 +244,48 @@ function validUsername(username) {
         !/[\x00-\x1F\x7F]/.test(username);
 }
 
+function getRequestBody(req) {
+    return req.body && typeof req.body === "object"
+        ? req.body
+        : {};
+}
+
+function handleDatabaseError(error, res) {
+    console.error("DATABASE ERROR:", {
+        message: error.message,
+        code: error.code,
+        detail: error.detail
+    });
+
+    if (error.code === "23505") {
+        return res.status(409).json({
+            message: "This username already has a request."
+        });
+    }
+
+    if (error.code === "42P01") {
+        return res.status(503).json({
+            message: "LowTex database table is unavailable."
+        });
+    }
+
+    if (
+        error.code === "08000" ||
+        error.code === "08003" ||
+        error.code === "08006" ||
+        error.code === "57P01" ||
+        error.code === "53300"
+    ) {
+        return res.status(503).json({
+            message: "Database connection unavailable. Please try again."
+        });
+    }
+
+    return res.status(500).json({
+        message: "Unable to process your request. Please try again."
+    });
+}
+
 // VERSION API
 
 let versionCache = null;
@@ -313,8 +352,8 @@ app.get("/api/version", publicLimiter, async (req, res) => {
 
     } catch (error) {
         console.error(
-            "Version API error:",
-            error.message
+            "VERSION API ERROR:",
+            error
         );
 
         if (versionCache) {
@@ -428,8 +467,8 @@ app.get("/api/download", publicLimiter, async (req, res) => {
         }
 
         console.error(
-            "APK download proxy error:",
-            error.message
+            "APK DOWNLOAD PROXY ERROR:",
+            error
         );
 
         if (!res.headersSent) {
@@ -444,18 +483,20 @@ app.get("/api/download", publicLimiter, async (req, res) => {
 
 // LOWTEX REQUEST
 
-app.post("/api/lowtex/request", publicLimiter, async (req, res, next) => {
+app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
+    const body = getRequestBody(req);
+
+    const username = typeof body.username === "string"
+        ? body.username.trim()
+        : "";
+
+    if (!validUsername(username)) {
+        return res.status(400).json({
+            message: "Please enter a valid username."
+        });
+    }
+
     try {
-        const username = typeof req.body.username === "string"
-            ? req.body.username.trim()
-            : "";
-
-        if (!validUsername(username)) {
-            return res.status(400).json({
-                message: "Invalid username"
-            });
-        }
-
         const result = await pool.query(`
             INSERT INTO lowtex_requests (username)
             VALUES ($1)
@@ -465,31 +506,35 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res, next) => {
 
         if (!result.rowCount) {
             return res.status(409).json({
-                message: "Request already exists"
+                message: "This username already has a request."
             });
         }
 
-        res.status(201).json(result.rows[0]);
+        return res.status(201).json(result.rows[0]);
 
     } catch (error) {
-        next(error);
+        console.error("LOWTEX REQUEST ERROR:", error);
+
+        return handleDatabaseError(error, res);
     }
 });
 
 // LOWTEX STATUS
 
-app.post("/api/lowtex/status", publicLimiter, async (req, res, next) => {
+app.post("/api/lowtex/status", publicLimiter, async (req, res) => {
+    const body = getRequestBody(req);
+
+    const username = typeof body.username === "string"
+        ? body.username.trim()
+        : "";
+
+    if (!validUsername(username)) {
+        return res.status(400).json({
+            message: "Please enter a valid username."
+        });
+    }
+
     try {
-        const username = typeof req.body.username === "string"
-            ? req.body.username.trim()
-            : "";
-
-        if (!validUsername(username)) {
-            return res.status(400).json({
-                message: "Invalid username"
-            });
-        }
-
         const result = await pool.query(`
             SELECT username, status
             FROM lowtex_requests
@@ -502,18 +547,21 @@ app.post("/api/lowtex/status", publicLimiter, async (req, res, next) => {
             });
         }
 
-        res.json(result.rows[0]);
+        return res.json(result.rows[0]);
 
     } catch (error) {
-        next(error);
+        console.error("LOWTEX STATUS ERROR:", error);
+
+        return handleDatabaseError(error, res);
     }
 });
 
 // STAFF LOGIN
 
 app.post("/api/staff/login", loginLimiter, (req, res, next) => {
-    const username = req.body.username;
-    const password = req.body.password;
+    const body = getRequestBody(req);
+    const username = body.username;
+    const password = body.password;
 
     if (
         typeof username !== "string" ||
@@ -618,7 +666,8 @@ app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
 
 app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
     const id = req.params.id;
-    const action = req.body.action;
+    const body = getRequestBody(req);
+    const action = body.action;
 
     if (!/^\d{1,18}$/.test(id)) {
         return res.status(400).json({
@@ -683,7 +732,10 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
                 githubUpdated = true;
 
             } catch (error) {
-                console.error(error.message);
+                console.error(
+                    "LOWTEX GITHUB SYNC ERROR:",
+                    error
+                );
 
                 await client.query("ROLLBACK");
                 transaction = false;
@@ -726,7 +778,10 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
             try {
                 await client.query("ROLLBACK");
             } catch (rollbackError) {
-                console.error(rollbackError.message);
+                console.error(
+                    "ROLLBACK ERROR:",
+                    rollbackError
+                );
             }
         }
 
@@ -734,7 +789,8 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
             console.error(
                 "GitHub updated but database transaction failed:",
                 id,
-                action
+                action,
+                error
             );
 
             return res.status(503).json({
@@ -777,9 +833,42 @@ app.use(express.static(
 // ERROR HANDLER
 
 app.use((error, req, res, next) => {
-    console.error(error.message);
+    console.error("SERVER ERROR:", {
+        method: req.method,
+        path: req.originalUrl,
+        message: error.message,
+        code: error.code,
+        detail: error.detail,
+        stack: error.stack
+    });
 
-    res.status(500).json({
+    if (res.headersSent) {
+        return next(error);
+    }
+
+    if (error.type === "entity.parse.failed") {
+        return res.status(400).json({
+            message: "Invalid request data."
+        });
+    }
+
+    if (error.type === "entity.too.large") {
+        return res.status(413).json({
+            message: "Request data is too large."
+        });
+    }
+
+    if (error.code && (
+        error.code.startsWith("08") ||
+        error.code === "53300" ||
+        error.code === "57P01"
+    )) {
+        return res.status(503).json({
+            message: "Database connection unavailable. Please try again."
+        });
+    }
+
+    return res.status(500).json({
         message: "Internal server error"
     });
 });
@@ -798,6 +887,6 @@ initDatabase()
         });
     })
     .catch(error => {
-        console.error(error.message);
+        console.error("DATABASE INITIALIZATION ERROR:", error);
         process.exit(1);
     });
