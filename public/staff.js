@@ -195,7 +195,7 @@ if (dashboard) {
                 const message = createElement(
                     "div",
                     "pending-player-message",
-                    player.message
+                    "Message: " + player.message.trim()
                 );
 
                 row.appendChild(message);
