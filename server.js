@@ -14,6 +14,8 @@ const STAFF_USERNAME = process.env.STAFF_USERNAME;
 const STAFF_PASSWORD = process.env.STAFF_PASSWORD;
 const SESSION_SECRET = process.env.SESSION_SECRET;
 
+const SESSION_DURATION = 30 * 24 * 60 * 60 * 1000;
+
 const VERSION_URL =
     "https://raw.githubusercontent.com/achrozero-owner/callofzero-server/main/version.js";
 
@@ -44,17 +46,20 @@ app.use("/api", (req, res, next) => {
 app.use(session({
     store: new PgStore({
         pool,
-        createTableIfMissing: true
+        createTableIfMissing: true,
+        ttl: SESSION_DURATION / 1000
     }),
     name: "coz.staff",
     secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
+    rolling: true,
     cookie: {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
-        maxAge: 8 * 60 * 60 * 1000
+        maxAge: SESSION_DURATION,
+        path: "/"
     }
 }));
 
@@ -245,6 +250,7 @@ app.post("/api/staff/login", loginLimiter, (req, res, next) => {
         if (error) return next(error);
 
         req.session.staff = true;
+        req.session.cookie.maxAge = SESSION_DURATION;
 
         req.session.save(error => {
             if (error) return next(error);
@@ -265,7 +271,8 @@ app.post("/api/staff/logout", requireStaff, (req, res, next) => {
         res.clearCookie("coz.staff", {
             httpOnly: true,
             secure: true,
-            sameSite: "strict"
+            sameSite: "strict",
+            path: "/"
         });
 
         res.json({ success: true });
@@ -343,6 +350,16 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res) => {
     }
 
     res.json({ success: true });
+});
+
+app.get("/staff.html", (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    if (req.session.staff) {
+        return res.redirect("/dashboard.html");
+    }
+
+    res.sendFile(path.join(__dirname, "public", "staff.html"));
 });
 
 app.get("/dashboard.html", (req, res) => {
