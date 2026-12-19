@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#070d17">
+    <title>Staff Login - Call Of Zero</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/staff.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <a href="/" class="back-button" aria-label="Back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m15 5-7 7 7 7"/>
+            </svg>
+        </a>
+
+        <a href="/" class="brand">ACHROZERO CORP.</a>
+
+        <div class="staff-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M12 3 21 7v5c0 5-5 8-9 10-4-2-9-5-9-10V7z"/>
+                <path d="m8 12 3 3 5-6"/>
+            </svg>
+        </div>
+    </header>
+
+    <main class="login-container">
+        <section class="panel">
+            <h2>STAFF LOGIN</h2>
+
+            <form id="loginForm">
+                <input
+                    id="staffUsername"
+                    type="text"
+                    placeholder="Username"
+                    autocomplete="username"
+                    aria-label="Staff username"
+                    maxlength="128"
+                    required>
+
+                <div class="password-field">
+                    <input
+                        id="staffPassword"
+                        type="password"
+                        placeholder="Password"
+                        autocomplete="current-password"
+                        aria-label="Staff password"
+                        maxlength="256"
+                        required>
+
+                    <button
+                        id="passwordToggle"
+                        class="password-toggle"
+                        type="button"
+                        aria-label="Show password"
+                        aria-pressed="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <p id="loginError" class="error-message" role="alert" hidden></p>
+
+                <button id="loginButton" class="button primary" type="submit">
+                    LOGIN
+                </button>
+            </form>
+        </section>
+    </main>
+
+    <footer>© 2026 ACHROZERO CORP.</footer>
+</body>
+</html>
