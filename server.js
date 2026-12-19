@@ -1,3 +1,4 @@
+
 const express = require("express");
 const session = require("express-session");
 const PgStore = require("connect-pg-simple")(session);
@@ -22,7 +23,6 @@ if (!STAFF_USERNAME || !STAFF_PASSWORD || !SESSION_SECRET) {
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
-
 app.use(helmet());
 app.use(express.json({ limit: "16kb" }));
 
@@ -120,16 +120,11 @@ app.get("/api/version", publicLimiter, async (req, res) => {
             throw new Error("Version unavailable");
         }
 
-        const source = await response.text();
+        const source = await response.json();
 
         function readField(name) {
-            const pattern = new RegExp(
-                "\\b" + name +
-                "\\s*:\\s*([\"'`])([\\s\\S]*?)\\1"
-            );
-
-            const match = source.match(pattern);
-            return match ? match[2].replace(/\\n/g, "\n") : "";
+            return typeof source[name] === "string"
+                ? source[name] : "";
         }
 
         const latestVersion = readField("latestVersion");
@@ -158,7 +153,10 @@ app.get("/api/version", publicLimiter, async (req, res) => {
         versionCacheTime = Date.now();
 
         res.json(versionCache);
-    } catch {
+
+    } catch (error) {
+        console.error("Version API:", error.message);
+
         if (versionCache) {
             return res.json({
                 ...versionCache,
@@ -250,6 +248,7 @@ app.post("/api/staff/login", loginLimiter, (req, res, next) => {
 
         req.session.save(error => {
             if (error) return next(error);
+
             res.json({ success: true });
         });
     });
@@ -352,6 +351,7 @@ app.get("/dashboard.html", (req, res) => {
     }
 
     res.set("Cache-Control", "no-store");
+
     res.sendFile(path.join(__dirname, "public", "dashboard.html"));
 });
 
