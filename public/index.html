@@ -41,7 +41,6 @@
 
         <section class="panel lowtex-panel">
             <h2>LOWTEX GRAPHICS</h2>
-
             <input id="username" type="text"
                 placeholder="Enter your username"
                 maxlength="64"
@@ -69,6 +68,25 @@
             <button id="popupClose" class="button primary">
                 OKAY
             </button>
+        </div>
+    </dialog>
+
+    <dialog id="requestRemovePopup" class="popup">
+        <div class="popup-content">
+            <div class="popup-icon warning">!</div>
+            <h2>REMOVE REQUEST?</h2>
+            <p id="requestRemoveMessage">
+                Are you sure you want to remove this request box?
+            </p>
+
+            <div class="request-confirm-actions">
+                <button id="cancelRequestRemove" class="button neutral">
+                    CANCEL
+                </button>
+                <button id="confirmRequestRemove" class="button primary request-confirm-remove">
+                    REMOVE
+                </button>
+            </div>
         </div>
     </dialog>
 
