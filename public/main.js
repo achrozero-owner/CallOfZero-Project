@@ -34,6 +34,7 @@ let busy = false;
 let downloading = false;
 let savedRequest = null;
 let checkingRequestStatus = false;
+let downloadController = null;
 
 async function api(url, data) {
     const options = {
@@ -73,10 +74,17 @@ async function loadVersion() {
         downloadUrl = "";
 
         if (result.downloadUrl) {
-            const url = new URL(result.downloadUrl);
+            try {
+                const url = new URL(result.downloadUrl);
 
-            if (url.protocol === "https:") {
-                downloadUrl = url.href;
+                if (
+                    url.protocol === "https:" &&
+                    url.hostname === "github.com" &&
+                    /^\/achrozero-owner\/callofzero-server\/releases\/download\/[^/]+\/[^/]+\.apk$/i.test(url.pathname)
+                ) {
+                    downloadUrl = "/api/download";
+                }
+            } catch (error) {
             }
         }
 
@@ -290,77 +298,213 @@ async function requestLowTex() {
     }
 }
 
+function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return "--";
+
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+
 function resetDownloadPopup() {
-    downloadTitle.textContent = "OPENING DOWNLOAD";
-    downloadPercent.textContent = "--";
+    downloadTitle.textContent = "CONNECTING TO SERVER";
+    downloadPercent.textContent = "0%";
 
     downloadProgressFill.style.width = "0%";
-    downloadProgress.classList.remove("indeterminate");
+    downloadProgress.classList.add("indeterminate");
     downloadProgress.removeAttribute("aria-valuenow");
 
-    downloadSize.textContent = "Browser download";
-    downloadSpeed.textContent = "";
+    downloadSize.textContent = "0.00 MB / --";
+    downloadSpeed.textContent = "0.00 MB/s";
 
     downloadError.textContent = "";
     downloadError.hidden = true;
 
-    cancelDownload.textContent = "CLOSE";
+    cancelDownload.textContent = "CANCEL";
     cancelDownload.disabled = false;
 }
 
-function startDownload() {
+function updateDownloadProgress(received, total, speed) {
+    downloadSize.textContent =
+        formatBytes(received) + " / " +
+        (total > 0 ? formatBytes(total) : "--");
+
+    downloadSpeed.textContent =
+        speed.toFixed(2) + " MB/s";
+
+    if (total > 0) {
+        const percent = Math.min(
+            100,
+            Math.round((received / total) * 100)
+        );
+
+        downloadPercent.textContent = percent + "%";
+        downloadProgressFill.style.width = percent + "%";
+        downloadProgress.classList.remove("indeterminate");
+        downloadProgress.setAttribute("aria-valuenow", percent);
+    } else {
+        downloadPercent.textContent = "…";
+        downloadProgress.classList.add("indeterminate");
+    }
+}
+
+function saveAPK(blob) {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = objectUrl;
+    link.download = "CallOfZero.apk";
+    link.style.display = "none";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+    }, 60000);
+}
+
+async function startDownload() {
     if (downloading || !downloadUrl) return;
 
-    const currentUrl = downloadUrl;
+    downloading = true;
+    downloadController = new AbortController();
+
+    downloadButton.disabled = true;
+
+    resetDownloadPopup();
+
+    if (!downloadPopup.open) {
+        downloadPopup.showModal();
+    }
+
+    const startTime = Date.now();
+    let received = 0;
+    let total = 0;
 
     try {
-        const url = new URL(currentUrl);
+        downloadTitle.textContent = "CONNECTING TO SERVER";
 
-        if (url.protocol !== "https:") {
-            throw new Error("Invalid download URL.");
+        const response = await fetch("/api/download", {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                "Accept": "application/vnd.android.package-archive"
+            },
+            signal: downloadController.signal
+        });
+
+        if (!response.ok) {
+            let message = "Unable to download the APK.";
+
+            try {
+                const result = await response.json();
+                message = result.message || message;
+            } catch (error) {
+            }
+
+            throw new Error(message);
         }
 
-        downloading = true;
-        downloadButton.disabled = true;
+        const contentType = response.headers.get("content-type") || "";
 
-        resetDownloadPopup();
-
-        if (!downloadPopup.open) {
-            downloadPopup.showModal();
+        if (
+            contentType.includes("application/json") ||
+            contentType.includes("text/html")
+        ) {
+            throw new Error("The server returned an invalid APK response.");
         }
 
-        const link = document.createElement("a");
+        total = Number(response.headers.get("content-length")) || 0;
 
-        link.href = url.href;
-        link.rel = "noopener";
-        link.style.display = "none";
+        downloadTitle.textContent = "DOWNLOADING APK";
+        downloadProgress.classList.remove("indeterminate");
 
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        if (!response.body) {
+            const blob = await response.blob();
 
-        downloadTitle.textContent = "DOWNLOAD REQUESTED";
+            if (!blob.size) {
+                throw new Error("The downloaded file is empty.");
+            }
 
-        downloadError.textContent =
-            "Your browser is handling the APK download. Check your notifications or downloads.";
+            received = blob.size;
+            updateDownloadProgress(received, total || received, 0);
+            saveAPK(blob);
 
-        downloadError.hidden = false;
+        } else {
+            const reader = response.body.getReader();
+            const chunks = [];
+
+            while (true) {
+                const { done, value } = await reader.read();
+
+                if (done) break;
+
+                chunks.push(value);
+                received += value.length;
+
+                const elapsed = Math.max(
+                    (Date.now() - startTime) / 1000,
+                    0.001
+                );
+
+                const speed = received / (1024 * 1024) / elapsed;
+
+                updateDownloadProgress(
+                    received,
+                    total,
+                    speed
+                );
+            }
+
+            if (!received) {
+                throw new Error("The downloaded file is empty.");
+            }
+
+            const blob = new Blob(chunks, {
+                type: "application/vnd.android.package-archive"
+            });
+
+            saveAPK(blob);
+        }
+
+        downloadPercent.textContent = "100%";
+        downloadProgressFill.style.width = "100%";
+        downloadProgress.classList.remove("indeterminate");
+        downloadProgress.setAttribute("aria-valuenow", 100);
+
+        downloadTitle.textContent = "DOWNLOAD COMPLETE";
+        downloadSize.textContent =
+            formatBytes(received) + " / " + formatBytes(received);
+
+        downloadSpeed.textContent = "COMPLETE";
+
+        cancelDownload.textContent = "CLOSE";
 
     } catch (error) {
-        downloadTitle.textContent = "DOWNLOAD FAILED";
-
-        downloadError.textContent =
-            error.message || "Unable to open the download link.";
+        if (error.name === "AbortError") {
+            downloadTitle.textContent = "DOWNLOAD CANCELLED";
+            downloadError.textContent = "The download was cancelled.";
+        } else {
+            downloadTitle.textContent = "DOWNLOAD FAILED";
+            downloadError.textContent =
+                error.message || "Unable to download the APK.";
+        }
 
         downloadError.hidden = false;
+        cancelDownload.textContent = "CLOSE";
 
     } finally {
         downloading = false;
+        downloadController = null;
         downloadButton.disabled = !downloadUrl;
     }
 }
 
 function stopDownload() {
+    if (downloading && downloadController) {
+        downloadController.abort();
+    }
+
     if (downloadPopup.open) {
         downloadPopup.close();
     }
