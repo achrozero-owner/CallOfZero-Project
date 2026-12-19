@@ -4,10 +4,7 @@ const releaseNotes = document.getElementById("releaseNotes");
 const downloadButton = document.getElementById("downloadButton");
 const usernameInput = document.getElementById("username");
 const requestButton = document.getElementById("requestButton");
-
-const requestStatusBox = document.getElementById("requestStatusBox");
-const requestStatusUsername = document.getElementById("requestStatusUsername");
-const requestStatusText = document.getElementById("requestStatusText");
+const requestStatusList = document.getElementById("requestStatusList");
 
 const popup = document.getElementById("popup");
 const popupIcon = document.getElementById("popupIcon");
@@ -27,13 +24,15 @@ const downloadSpeed = document.getElementById("downloadSpeed");
 const downloadError = document.getElementById("downloadError");
 const cancelDownload = document.getElementById("cancelDownload");
 
-const REQUEST_STORAGE_KEY = "coz_lowtex_request";
+const REQUEST_STORAGE_KEY = "coz_lowtex_requests";
+const LEGACY_STORAGE_KEY = "coz_lowtex_request";
+const MAX_REQUESTS = 2;
 
 let downloadUrl = "";
 let busy = false;
 let downloading = false;
-let savedRequest = null;
-let checkingRequestStatus = false;
+let savedRequests = [];
+let checkingRequests = false;
 let downloadController = null;
 
 async function api(url, data) {
@@ -96,7 +95,6 @@ async function loadVersion() {
 
     } catch (error) {
         versionText.textContent = "VERSION --";
-
         releaseNotes.textContent =
             "Version information unavailable.";
 
@@ -149,9 +147,11 @@ function setBusy(value) {
 function getUsername() {
     const username = usernameInput.value.trim();
 
-    if (!username || username.length > 64 ||
-        /[\x00-\x1F\x7F]/.test(username)) {
-
+    if (
+        !username ||
+        username.length > 64 ||
+        /[\x00-\x1F\x7F]/.test(username)
+    ) {
         showPopup(
             "USERNAME REQUIRED",
             "Please enter a valid username.",
@@ -166,92 +166,242 @@ function getUsername() {
     return username;
 }
 
-function displayRequestStatus(username, status) {
+function saveRequests() {
+    try {
+        localStorage.setItem(
+            REQUEST_STORAGE_KEY,
+            JSON.stringify(savedRequests)
+        );
+    } catch (error) {
+    }
+}
+
+function createTrashIcon() {
+    const svg = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg"
+    );
+
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+
+    const paths = [
+        "M3 6h18",
+        "M8 6V4h8v2",
+        "M19 6l-1 14H6L5 6",
+        "M10 11v5",
+        "M14 11v5"
+    ];
+
+    paths.forEach(pathData => {
+        const path = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path"
+        );
+
+        path.setAttribute("d", pathData);
+        svg.appendChild(path);
+    });
+
+    return svg;
+}
+
+function renderRequestStatuses() {
+    requestStatusList.replaceChildren();
+
+    savedRequests.forEach(request => {
+        const box = document.createElement("div");
+        box.className = "request-status-box";
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "request-trash";
+        removeButton.setAttribute(
+            "aria-label",
+            "Remove " + request.username + " request box"
+        );
+        removeButton.title = "Remove request box";
+        removeButton.appendChild(createTrashIcon());
+
+        removeButton.addEventListener("click", () => {
+            removeRequestBox(request.username);
+        });
+
+        const username = document.createElement("h3");
+        username.className = "request-status-username";
+        username.textContent = request.username;
+
+        const statusLine = document.createElement("p");
+        statusLine.className = "status";
+
+        const statusValue = document.createElement("span");
+        statusValue.className =
+            "status-value " + request.status;
+        statusValue.textContent = request.status.toUpperCase();
+
+        statusLine.textContent = "Status: ";
+        statusLine.appendChild(statusValue);
+
+        box.append(removeButton, username, statusLine);
+        requestStatusList.appendChild(box);
+    });
+}
+
+function addRequestStatus(username, status) {
     const normalizedStatus = String(status || "").toLowerCase();
 
     if (!["pending", "approved", "denied"].includes(normalizedStatus)) {
         return;
     }
 
-    requestStatusUsername.textContent = username;
+    const existingIndex = savedRequests.findIndex(
+        request =>
+            request.username.toLowerCase() === username.toLowerCase()
+    );
 
-    requestStatusText.className = "status";
+    if (existingIndex >= 0) {
+        savedRequests[existingIndex] = {
+            username,
+            status: normalizedStatus
+        };
+    } else {
+        if (savedRequests.length >= MAX_REQUESTS) {
+            return;
+        }
 
-    const statusValue = document.createElement("span");
-    statusValue.className = "status-value " + normalizedStatus;
-    statusValue.textContent = normalizedStatus.toUpperCase();
-
-    requestStatusText.textContent = "Status: ";
-    requestStatusText.appendChild(statusValue);
-
-    requestStatusBox.hidden = false;
-
-    savedRequest = {
-        username,
-        status: normalizedStatus
-    };
-
-    try {
-        localStorage.setItem(
-            REQUEST_STORAGE_KEY,
-            JSON.stringify(savedRequest)
-        );
-    } catch (error) {
+        savedRequests.push({
+            username,
+            status: normalizedStatus
+        });
     }
+
+    saveRequests();
+    renderRequestStatuses();
 }
 
-function restoreRequestStatus() {
+function removeRequestBox(username) {
+    savedRequests = savedRequests.filter(
+        request =>
+            request.username.toLowerCase() !== username.toLowerCase()
+    );
+
+    saveRequests();
+    renderRequestStatuses();
+}
+
+function restoreRequestStatuses() {
+    let restored = [];
+
     try {
         const stored = localStorage.getItem(REQUEST_STORAGE_KEY);
 
-        if (!stored) return;
+        if (stored) {
+            const parsed = JSON.parse(stored);
 
-        const request = JSON.parse(stored);
+            if (Array.isArray(parsed)) {
+                restored = parsed;
+            }
+        } else {
+            const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
 
+            if (legacy) {
+                const parsed = JSON.parse(legacy);
+
+                if (
+                    parsed &&
+                    typeof parsed.username === "string" &&
+                    ["pending", "approved", "denied"].includes(parsed.status)
+                ) {
+                    restored = [parsed];
+                }
+
+                localStorage.removeItem(LEGACY_STORAGE_KEY);
+            }
+        }
+    } catch (error) {
+        restored = [];
+    }
+
+    const unique = [];
+
+    restored.forEach(request => {
         if (
-            typeof request.username === "string" &&
-            ["pending", "approved", "denied"].includes(request.status)
+            !request ||
+            typeof request.username !== "string" ||
+            !["pending", "approved", "denied"].includes(request.status)
         ) {
-            savedRequest = request;
-
-            displayRequestStatus(
-                request.username,
-                request.status
-            );
-
-            refreshRequestStatus();
+            return;
         }
 
-    } catch (error) {
-        savedRequest = null;
-    }
+        const exists = unique.some(
+            item =>
+                item.username.toLowerCase() ===
+                request.username.toLowerCase()
+        );
+
+        if (!exists && unique.length < MAX_REQUESTS) {
+            unique.push({
+                username: request.username,
+                status: request.status
+            });
+        }
+    });
+
+    savedRequests = unique;
+    saveRequests();
+    renderRequestStatuses();
+
+    refreshRequestStatuses();
 }
 
-async function refreshRequestStatus() {
-    if (!savedRequest || checkingRequestStatus) return;
+async function refreshRequestStatuses() {
+    if (!savedRequests.length || checkingRequests) return;
 
-    checkingRequestStatus = true;
+    checkingRequests = true;
 
-    const username = savedRequest.username;
+    const usernames = savedRequests.map(
+        request => request.username
+    );
 
     try {
-        const result = await api("/api/lowtex/status", {
-            username
+        const results = await Promise.all(
+            usernames.map(async username => {
+                try {
+                    const result = await api("/api/lowtex/status", {
+                        username
+                    });
+
+                    return result;
+                } catch (error) {
+                    return null;
+                }
+            })
+        );
+
+        results.forEach(result => {
+            if (!result || !result.username) return;
+
+            const existing = savedRequests.find(
+                request =>
+                    request.username.toLowerCase() ===
+                    result.username.toLowerCase()
+            );
+
+            if (existing) {
+                existing.status = result.status;
+            }
         });
 
-        if (
-            result.username &&
-            result.username.toLowerCase() === username.toLowerCase()
-        ) {
-            displayRequestStatus(
-                result.username,
-                result.status
-            );
-        }
+        saveRequests();
+        renderRequestStatuses();
 
-    } catch (error) {
     } finally {
-        checkingRequestStatus = false;
+        checkingRequests = false;
     }
 }
 
@@ -262,6 +412,35 @@ async function requestLowTex() {
 
     if (!username) return;
 
+    const duplicate = savedRequests.some(
+        request =>
+            request.username.toLowerCase() === username.toLowerCase()
+    );
+
+    if (duplicate) {
+        showPopup(
+            "REQUEST ALREADY ADDED",
+            "This username is already in your request list.",
+            username,
+            "",
+            "warning"
+        );
+
+        return;
+    }
+
+    if (savedRequests.length >= MAX_REQUESTS) {
+        showPopup(
+            "REQUEST LIMIT REACHED",
+            "You can keep up to 2 request boxes at a time. Remove a box to add another username.",
+            "",
+            "",
+            "warning"
+        );
+
+        return;
+    }
+
     setBusy(true);
     requestButton.textContent = "SUBMITTING...";
 
@@ -270,10 +449,12 @@ async function requestLowTex() {
             username
         });
 
-        displayRequestStatus(
+        addRequestStatus(
             result.username || username,
             result.status
         );
+
+        usernameInput.value = "";
 
         showPopup(
             "REQUEST SUBMITTED",
@@ -477,7 +658,6 @@ async function startDownload() {
             formatBytes(received) + " / " + formatBytes(received);
 
         downloadSpeed.textContent = "COMPLETE";
-
         cancelDownload.textContent = "CLOSE";
 
     } catch (error) {
@@ -527,11 +707,11 @@ popupClose.addEventListener("click", () => {
 
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
-        refreshRequestStatus();
+        refreshRequestStatuses();
     }
 });
 
-restoreRequestStatus();
+restoreRequestStatuses();
 
 loadVersion();
 
@@ -543,6 +723,6 @@ setInterval(() => {
 
 setInterval(() => {
     if (!document.hidden) {
-        refreshRequestStatus();
+        refreshRequestStatuses();
     }
 }, 60000);
