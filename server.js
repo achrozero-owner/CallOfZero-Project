@@ -77,8 +77,10 @@ async function readGraphics() {
 
     const graphics = JSON.parse(content);
 
-    if (!Array.isArray(graphics.users) ||
-        !graphics.users.every(user => typeof user === "string")) {
+    if (
+        !Array.isArray(graphics.users) ||
+        !graphics.users.every(user => typeof user === "string")
+    ) {
         throw new Error("Invalid graphics.json structure");
     }
 
@@ -169,9 +171,10 @@ app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
 
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-        if (!req.is("application/json") ||
-            req.get("X-Requested-With") !== "CallOfZero") {
-
+        if (
+            !req.is("application/json") ||
+            req.get("X-Requested-With") !== "CallOfZero"
+        ) {
             return res.status(403).json({
                 message: "Invalid request"
             });
@@ -242,69 +245,76 @@ function validUsername(username) {
         !/[\x00-\x1F\x7F]/.test(username);
 }
 
+// VERSION API
+
 let versionCache = null;
 let versionCacheTime = 0;
 
 app.get("/api/version", publicLimiter, async (req, res) => {
-    if (versionCache &&
-        Date.now() - versionCacheTime < 60000) {
-
+    if (
+        versionCache &&
+        Date.now() - versionCacheTime < 60000
+    ) {
         return res.json(versionCache);
     }
 
     try {
         const response = await fetch(VERSION_URL, {
-            signal: AbortSignal.timeout(8000),
-            redirect: "error"
+            signal: AbortSignal.timeout(10000)
         });
 
         if (!response.ok) {
-            throw new Error("Version unavailable");
-        }
-
-        const source = await response.text();
-
-        function readField(name) {
-            const pattern = new RegExp(
-                "\\b" + name +
-                "\\s*:\\s*([\"'`])([\\s\\S]*?)\\1"
+            throw new Error(
+                "Version fetch failed: " + response.status
             );
-
-            const match = source.match(pattern);
-
-            return match
-                ? match[2].replace(/\\n/g, "\n")
-                : "";
         }
 
-        const latestVersion = readField("latestVersion");
+        const data = await response.json();
 
-        if (!latestVersion) {
-            throw new Error("Invalid version format");
+        if (
+            typeof data.latestVersion !== "string" ||
+            !data.latestVersion.trim()
+        ) {
+            throw new Error("Invalid version information");
         }
 
-        let downloadUrl = readField("downloadUrl");
+        let downloadUrl = "";
 
-        try {
-            if (new URL(downloadUrl).protocol !== "https:") {
+        if (typeof data.downloadUrl === "string") {
+            try {
+                const parsedUrl = new URL(data.downloadUrl);
+
+                if (parsedUrl.protocol === "https:") {
+                    downloadUrl = data.downloadUrl;
+                }
+            } catch {
                 downloadUrl = "";
             }
-        } catch {
-            downloadUrl = "";
         }
 
         versionCache = {
-            latestVersion,
-            minimumVersion: readField("minimumVersion"),
+            latestVersion: data.latestVersion,
+            minimumVersion:
+                typeof data.minimumVersion === "string"
+                    ? data.minimumVersion
+                    : "",
             downloadUrl,
-            releaseNotes: readField("releaseNotes")
+            releaseNotes:
+                typeof data.releaseNotes === "string"
+                    ? data.releaseNotes
+                    : ""
         };
 
         versionCacheTime = Date.now();
 
-        res.json(versionCache);
+        return res.json(versionCache);
 
-    } catch {
+    } catch (error) {
+        console.error(
+            "Version API error:",
+            error.message
+        );
+
         if (versionCache) {
             return res.json({
                 ...versionCache,
@@ -312,11 +322,13 @@ app.get("/api/version", publicLimiter, async (req, res) => {
             });
         }
 
-        res.status(503).json({
+        return res.status(503).json({
             message: "Version information unavailable"
         });
     }
 });
+
+// LOWTEX REQUEST
 
 app.post("/api/lowtex/request", publicLimiter, async (req, res, next) => {
     try {
@@ -350,6 +362,8 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res, next) => {
     }
 });
 
+// LOWTEX STATUS
+
 app.post("/api/lowtex/status", publicLimiter, async (req, res, next) => {
     try {
         const username = typeof req.body.username === "string"
@@ -381,13 +395,16 @@ app.post("/api/lowtex/status", publicLimiter, async (req, res, next) => {
     }
 });
 
+// STAFF LOGIN
+
 app.post("/api/staff/login", loginLimiter, (req, res, next) => {
     const username = req.body.username;
     const password = req.body.password;
 
-    if (typeof username !== "string" ||
-        typeof password !== "string") {
-
+    if (
+        typeof username !== "string" ||
+        typeof password !== "string"
+    ) {
         return res.status(400).json({
             message: "Invalid credentials"
         });
@@ -420,11 +437,15 @@ app.post("/api/staff/login", loginLimiter, (req, res, next) => {
     });
 });
 
+// STAFF SESSION
+
 app.get("/api/staff/session", requireStaff, (req, res) => {
     res.json({
         authenticated: true
     });
 });
+
+// STAFF LOGOUT
 
 app.post("/api/staff/logout", requireStaff, (req, res, next) => {
     req.session.destroy(error => {
@@ -441,6 +462,8 @@ app.post("/api/staff/logout", requireStaff, (req, res, next) => {
         });
     });
 });
+
+// STAFF REQUESTS
 
 app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
     try {
@@ -476,6 +499,8 @@ app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
         next(error);
     }
 });
+
+// STAFF APPROVE / DENY / REMOVE
 
 app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
     const id = req.params.id;
@@ -612,6 +637,8 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
     }
 });
 
+// DASHBOARD
+
 app.get("/dashboard.html", (req, res) => {
     if (!req.session.staff) {
         return res.redirect("/staff.html");
@@ -624,12 +651,16 @@ app.get("/dashboard.html", (req, res) => {
     );
 });
 
+// STATIC FILES
+
 app.use(express.static(
     path.join(__dirname, "public"),
     {
         redirect: false
     }
 ));
+
+// ERROR HANDLER
 
 app.use((error, req, res, next) => {
     console.error(error.message);
@@ -638,6 +669,8 @@ app.use((error, req, res, next) => {
         message: "Internal server error"
     });
 });
+
+// START SERVER
 
 initDatabase()
     .then(() => {
