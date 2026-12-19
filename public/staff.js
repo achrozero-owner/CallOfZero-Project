@@ -185,7 +185,23 @@ if (dashboard) {
             );
 
             actions.append(approve, deny);
-            row.append(name, actions);
+
+            row.append(name);
+
+            if (
+                typeof player.message === "string" &&
+                player.message.trim()
+            ) {
+                const message = createElement(
+                    "div",
+                    "pending-player-message",
+                    player.message
+                );
+
+                row.appendChild(message);
+            }
+
+            row.append(actions);
             pendingList.appendChild(row);
         });
     }
@@ -213,7 +229,10 @@ if (dashboard) {
         }
 
         players.forEach(player => {
-            const card = createElement("div", "approved-player-card");
+            const card = createElement(
+                "div",
+                "approved-player-card"
+            );
 
             card.style.cssText = `
                 display: flex;
@@ -246,10 +265,12 @@ if (dashboard) {
             );
 
             remove.type = "button";
+
             remove.setAttribute(
                 "aria-label",
                 "Remove " + player.username
             );
+
             remove.title = "Remove player";
 
             remove.style.cssText = `
@@ -368,28 +389,33 @@ if (dashboard) {
         removePopup.close();
     });
 
-    confirmRemove.addEventListener("click", async () => {
-        if (!selectedPlayer || busy) return;
+    removePopup.addEventListener("close", () => {
+        selectedPlayer = null;
+    });
 
-        const player = selectedPlayer;
+    confirmRemove.addEventListener("click", async () => {
+        if (!selectedPlayer || busy || loading) return;
+
+        const id = selectedPlayer.id;
 
         removePopup.close();
 
-        await updatePlayer(player.id, "remove");
-    });
-
-    removePopup.addEventListener("close", () => {
-        selectedPlayer = null;
+        await updatePlayer(id, "remove");
     });
 
     logoutButton.addEventListener("click", async () => {
         if (busy) return;
 
+        logoutButton.disabled = true;
+
         try {
             await api("/api/staff/logout", {});
+
             window.location.replace("/staff.html");
+
         } catch (error) {
             showError(error.message);
+            logoutButton.disabled = false;
         }
     });
 
@@ -400,10 +426,4 @@ if (dashboard) {
             loadDashboard();
         }
     }, 10000);
-
-    document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && !busy && !removePopup.open) {
-            loadDashboard();
-        }
-    });
 }
