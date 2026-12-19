@@ -1,4 +1,3 @@
-
 const versionText = document.getElementById("version");
 const releaseNotes = document.getElementById("releaseNotes");
 const downloadButton = document.getElementById("downloadButton");
@@ -189,6 +188,8 @@ function createTrashIcon() {
     );
 
     svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "24");
+    svg.setAttribute("height", "24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("stroke", "currentColor");
     svg.setAttribute("stroke-width", "1.8");
@@ -238,7 +239,9 @@ function renderRequestStatuses() {
             selectedRequestUsername = request.username;
 
             requestRemoveMessage.textContent =
-                "Remove the request box for " +
+                (request.status === "pending"
+                    ? "Cancel the pending request for "
+                    : "Remove the request box for ") +
                 request.username + "?";
 
             requestRemovePopup.showModal();
@@ -264,7 +267,7 @@ function renderRequestStatuses() {
     });
 }
 
-function addRequestStatus(username, status) {
+function addRequestStatus(username, status, cancelToken) {
     const normalizedStatus = String(status || "").toLowerCase();
 
     if (!["pending", "approved", "denied"].includes(normalizedStatus)) {
@@ -279,7 +282,8 @@ function addRequestStatus(username, status) {
     if (existingIndex >= 0) {
         savedRequests[existingIndex] = {
             username,
-            status: normalizedStatus
+            status: normalizedStatus,
+            cancelToken
         };
     } else {
         if (savedRequests.length >= MAX_REQUESTS) {
@@ -288,7 +292,8 @@ function addRequestStatus(username, status) {
 
         savedRequests.push({
             username,
-            status: normalizedStatus
+            status: normalizedStatus,
+            cancelToken
         });
     }
 
@@ -350,37 +355,48 @@ function restoreRequestStatuses() {
             return;
         }
 
-        const exists = unique.some(
-            item =>
-                item.username.toLowerCase() ===
-                request.username.toLowerCase()
-        );
+        const username = request.username.trim();
 
-        if (!exists && unique.length < MAX_REQUESTS) {
-            unique.push({
-                username: request.username,
-                status: request.status
-            });
+        if (
+            !username ||
+            username.length > 64 ||
+            /[\x00-\x1F\x7F]/.test(username)
+        ) {
+            return;
         }
+
+        if (unique.some(item =>
+            item.username.toLowerCase() === username.toLowerCase()
+        )) {
+            return;
+        }
+
+        unique.push({
+            username,
+            status: request.status,
+            cancelToken: typeof request.cancelToken === "string"
+                ? request.cancelToken
+                : undefined
+        });
     });
 
-    savedRequests = unique;
+    savedRequests = unique.slice(0, MAX_REQUESTS);
+
     saveRequests();
     renderRequestStatuses();
-
     refreshRequestStatuses();
 }
 
 async function refreshRequestStatuses() {
-    if (!savedRequests.length || checkingRequests) return;
+    if (checkingRequests || !savedRequests.length) return;
 
     checkingRequests = true;
 
-    const usernames = savedRequests.map(
-        request => request.username
-    );
-
     try {
+        const usernames = savedRequests.map(
+            request => request.username
+        );
+
         const results = await Promise.all(
             usernames.map(async username => {
                 try {
@@ -404,7 +420,10 @@ async function refreshRequestStatuses() {
                     result.username.toLowerCase()
             );
 
-            if (existing) {
+            if (
+                existing &&
+                ["pending", "approved", "denied"].includes(result.status)
+            ) {
                 existing.status = result.status;
             }
         });
@@ -463,7 +482,8 @@ async function requestLowTex() {
 
         addRequestStatus(
             result.username || username,
-            result.status
+            result.status,
+            result.cancelToken
         );
 
         usernameInput.value = "";
@@ -721,13 +741,45 @@ cancelRequestRemove.addEventListener("click", () => {
     requestRemovePopup.close();
 });
 
-confirmRequestRemove.addEventListener("click", () => {
-    if (!selectedRequestUsername) return;
+confirmRequestRemove.addEventListener("click", async () => {
+    if (!selectedRequestUsername || confirmRequestRemove.disabled) return;
 
     const username = selectedRequestUsername;
 
-    requestRemovePopup.close();
-    removeRequestBox(username);
+    const request = savedRequests.find(
+        item => item.username === username
+    );
+
+    if (!request) return;
+
+    confirmRequestRemove.disabled = true;
+    cancelRequestRemove.disabled = true;
+
+    try {
+        if (request.status === "pending") {
+            await api("/api/lowtex/cancel", {
+                username,
+                cancelToken: request.cancelToken
+            });
+        }
+
+        requestRemovePopup.close();
+        removeRequestBox(username);
+
+    } catch (error) {
+        requestRemoveMessage.textContent = error.message;
+        await refreshRequestStatuses();
+
+    } finally {
+        confirmRequestRemove.disabled = false;
+        cancelRequestRemove.disabled = false;
+    }
+});
+
+requestRemovePopup.addEventListener("cancel", event => {
+    if (confirmRequestRemove.disabled) {
+        event.preventDefault();
+    }
 });
 
 requestRemovePopup.addEventListener("close", () => {
