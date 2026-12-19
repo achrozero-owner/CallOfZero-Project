@@ -13,7 +13,6 @@ async function api(url, data) {
         cache: "no-store",
         signal: AbortSignal.timeout(15000)
     };
-
     if (data !== undefined) {
         options.body = JSON.stringify(data);
     }
@@ -32,7 +31,6 @@ async function api(url, data) {
 
     return result;
 }
-
 if (loginForm) {
     const username = document.getElementById("staffUsername");
     const password = document.getElementById("staffPassword");
@@ -44,7 +42,6 @@ if (loginForm) {
 
     toggle.addEventListener("click", () => {
         const visible = password.type === "password";
-
         password.type = visible ? "text" : "password";
 
         toggle.setAttribute(
@@ -62,7 +59,6 @@ if (loginForm) {
         event.preventDefault();
 
         if (loggingIn) return;
-
         loggingIn = true;
         loginButton.disabled = true;
         loginButton.textContent = "LOGGING IN...";
@@ -79,7 +75,6 @@ if (loginForm) {
         } catch (error) {
             loginError.textContent = error.message;
             loginError.hidden = false;
-
         } finally {
             loggingIn = false;
             loginButton.disabled = false;
@@ -93,7 +88,6 @@ if (loginForm) {
         })
         .catch(() => {});
 }
-
 if (dashboard) {
     const pendingCount = document.getElementById("pendingCount");
     const approvedCount = document.getElementById("approvedCount");
@@ -103,7 +97,6 @@ if (dashboard) {
     const pendingList = document.getElementById("pendingList");
     const approvedList = document.getElementById("approvedList");
     const dashboardError = document.getElementById("dashboardError");
-
     const logoutButton = document.getElementById("logoutButton");
     const removePopup = document.getElementById("removePopup");
     const removeMessage = document.getElementById("removeMessage");
@@ -113,7 +106,6 @@ if (dashboard) {
     let selectedPlayer = null;
     let busy = false;
     let loading = false;
-
     function showError(message) {
         dashboardError.textContent = message;
         dashboardError.hidden = !message;
@@ -132,7 +124,6 @@ if (dashboard) {
 
         return element;
     }
-
     function createButton(text, style, handler) {
         const button = createElement(
             "button",
@@ -148,7 +139,6 @@ if (dashboard) {
 
     function renderPending(players) {
         pendingList.replaceChildren();
-
         if (!players.length) {
             pendingList.appendChild(
                 createElement(
@@ -169,7 +159,6 @@ if (dashboard) {
                 "player-name",
                 player.username
             );
-
             const status = createElement(
                 "div",
                 "status pending",
@@ -186,7 +175,6 @@ if (dashboard) {
                 "success",
                 () => updatePlayer(player.id, "approve")
             );
-
             const deny = createButton(
                 "DENY",
                 "neutral",
@@ -201,7 +189,6 @@ if (dashboard) {
 
     function renderApproved(players) {
         approvedList.replaceChildren();
-
         if (!players.length) {
             approvedList.appendChild(
                 createElement(
@@ -215,27 +202,67 @@ if (dashboard) {
         }
 
         players.forEach(player => {
-            const row = createElement(
-                "div",
-                "player-row approved-player-row"
-            );
-
+            const row = createElement("div", "player-row");
             const name = createElement(
                 "div",
-                "player-name approved-color approved-player-name",
-                player.username
+                "player-name approved-color",
+                "✓ " + player.username
             );
 
             const actions = createElement(
                 "div",
-                "player-actions approved-player-actions"
+                "player-actions"
             );
 
-            const remove = createButton(
-                "REMOVE",
-                "neutral",
-                () => openRemovePopup(player)
+            const remove = createElement(
+                "button",
+                "remove-icon-button"
             );
+
+            remove.type = "button";
+            remove.setAttribute(
+                "aria-label",
+                "Remove " + player.username
+            );
+            remove.title = "Remove player";
+
+            remove.style.cssText = `
+                display: grid;
+                place-items: center;
+                width: 36px;
+                height: 36px;
+                min-height: 36px;
+                padding: 0;
+                margin: 0;
+                border: 0;
+                background: transparent;
+                color: var(--red);
+                cursor: pointer;
+            `;
+
+            remove.innerHTML = `
+                <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M3 6h18"/>
+                    <path d="M8 6V4h8v2"/>
+                    <path d="m19 6-1 14H6L5 6"/>
+                    <path d="M10 11v5"/>
+                    <path d="M14 11v5"/>
+                </svg>
+            `;
+
+            remove.addEventListener("click", () => {
+                openRemovePopup(player);
+            });
 
             actions.appendChild(remove);
             row.append(name, actions);
@@ -250,7 +277,6 @@ if (dashboard) {
 
         try {
             const result = await api("/api/staff/requests");
-
             pendingCount.textContent = result.counts.pending;
             approvedCount.textContent = result.counts.approved;
             deniedCount.textContent = result.counts.denied;
@@ -268,7 +294,6 @@ if (dashboard) {
             loading = false;
         }
     }
-
     async function updatePlayer(id, action) {
         if (busy || loading) return;
 
@@ -290,7 +315,6 @@ if (dashboard) {
 
         } catch (error) {
             showError(error.message);
-
         } finally {
             busy = false;
 
@@ -312,7 +336,6 @@ if (dashboard) {
 
         removePopup.showModal();
     }
-
     cancelRemove.addEventListener("click", () => {
         removePopup.close();
     });
@@ -333,7 +356,6 @@ if (dashboard) {
 
     logoutButton.addEventListener("click", async () => {
         if (busy) return;
-
         logoutButton.disabled = true;
 
         try {
