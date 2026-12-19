@@ -1,3 +1,4 @@
+
 :root {
     --bg: #070d17;
     --panel: #0d1624;
@@ -10,6 +11,7 @@
     --yellow: #ffd45a;
     --green: #45d998;
     --gray: #8c99aa;
+    --red: #ff4545;
     --cut: polygon(
         12px 0,
         100% 0,
@@ -461,7 +463,11 @@ footer {
 }
 
 .denied-color {
-    color: var(--gray);
+    color: var(--red);
+}
+
+#deniedCount {
+    color: var(--red);
 }
 
 .player-row {
