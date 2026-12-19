@@ -179,7 +179,7 @@ h3 {
 
 .download-panel h2 {
     text-align: center;
-    color: var(--cyan);
+    color: var(--white);
 }
 
 .separator {
@@ -190,7 +190,7 @@ h3 {
 .release-notes {
     min-height: 35px;
     margin: 0 0 20px;
-    color: var(--muted);
+    color: var(--white);
     font-size: 14px;
     line-height: 1.7;
     white-space: pre-wrap;
@@ -429,6 +429,8 @@ footer {
     height: 23px;
 }
 
+/* DASHBOARD STATS */
+
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -437,10 +439,26 @@ footer {
 }
 
 .stat-box {
-    background: var(--navy);
-    border: 1px solid var(--border);
-    padding: 16px 8px;
+    position: relative;
+    isolation: isolate;
+    background: var(--border);
+    clip-path: var(--cut);
+    padding: 17px 8px;
     text-align: center;
+}
+
+.stat-box::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    background: var(--navy);
+    clip-path: var(--cut);
+    z-index: -1;
+}
+
+.stat-number,
+.stat-label {
+    position: relative;
 }
 
 .stat-number {
@@ -505,6 +523,30 @@ footer {
     line-height: 1.5;
     text-align: center;
 }
+
+/* APPROVED PLAYERS */
+
+.approved-player-row {
+    padding: 18px 0;
+}
+
+.approved-player-name {
+    width: 100%;
+    text-align: center;
+    font-size: 19px;
+    line-height: 1.4;
+    letter-spacing: .4px;
+}
+
+.approved-player-actions {
+    justify-content: center;
+}
+
+.approved-player-actions .button {
+    width: min(100%, 190px);
+}
+
+/* DOWNLOAD POPUP */
 
 #downloadPopup {
     width: min(calc(100% - 36px), 420px);
@@ -601,26 +643,30 @@ footer {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .download-progress-fill {
-        transition: none;
-    }
+/* LOWTEX REQUEST STATUS BOXES */
 
-    .download-progress.indeterminate .download-progress-fill {
-        animation: none;
-    }
+.request-status-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
 }
-
-/* LOWTEX REQUEST STATUS */
 
 .request-status-box {
     position: relative;
     display: block;
-    margin-top: 14px;
-    padding: 17px 18px;
+    min-width: 0;
+    padding: 17px 52px 17px 18px;
+    background: var(--border);
+    clip-path: var(--cut);
+}
+
+.request-status-box::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
     background: #091321;
-    border: 1px solid #294156;
-    border-left: 4px solid #65d5ff;
+    clip-path: var(--cut);
+    z-index: -1;
 }
 
 .request-status-box h3 {
@@ -657,6 +703,38 @@ footer {
     color: var(--red);
 }
 
+.request-trash {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255, 69, 69, .35);
+    background: rgba(255, 69, 69, .09);
+    color: var(--red);
+    cursor: pointer;
+}
+
+.request-trash svg {
+    width: 17px;
+    height: 17px;
+}
+
+.request-trash:active {
+    background: rgba(255, 69, 69, .22);
+}
+
+.request-trash:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 2px;
+}
+
+/* RESPONSIVE */
+
 @media (max-width: 360px) {
     .panel {
         padding: 17px;
@@ -687,10 +765,25 @@ footer {
     }
 
     .request-status-box {
-        padding: 15px 14px;
+        padding: 15px 48px 15px 14px;
     }
 
     .request-status-box h3 {
         font-size: 19px;
+    }
+
+    .request-trash {
+        top: 8px;
+        right: 8px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .download-progress-fill {
+        transition: none;
+    }
+
+    .download-progress.indeterminate .download-progress-fill {
+        animation: none;
     }
 }
