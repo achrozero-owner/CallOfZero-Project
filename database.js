@@ -1,3 +1,4 @@
+
 const { Pool } = require("pg");
 
 const pool = new Pool({
@@ -48,7 +49,7 @@ async function importLowTex() {
         };
 
         const approved = await client.query(
-            "SELECT username FROM lowtex_requests WHERE status = 'approved'"
+            "SELECT DISTINCT username FROM lowtex_requests WHERE status = 'approved'"
         );
 
         let mergedUsers;
@@ -133,12 +134,13 @@ async function importLowTex() {
         for (const username of mergedUsers) {
             await client.query(`
                 INSERT INTO lowtex_requests (username, status)
-                VALUES ($1, 'approved')
-                ON CONFLICT (username)
-                DO UPDATE SET
-                    status = 'approved',
-                    updated_at = NOW()
-                WHERE lowtex_requests.status <> 'approved'
+                SELECT $1, 'approved'
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM lowtex_requests
+                    WHERE LOWER(username) = LOWER($1)
+                    AND status = 'approved'
+                )
             `, [username]);
         }
 
@@ -163,7 +165,7 @@ async function initDatabase() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS lowtex_requests (
             id BIGSERIAL PRIMARY KEY,
-            username VARCHAR(64) NOT NULL UNIQUE,
+            username VARCHAR(64) NOT NULL,
             status VARCHAR(10) NOT NULL DEFAULT 'pending'
                 CHECK (status IN ('pending', 'approved', 'denied')),
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -176,6 +178,26 @@ async function initDatabase() {
             name VARCHAR(100) PRIMARY KEY,
             completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+    `);
+
+    await pool.query(`
+        ALTER TABLE lowtex_requests
+        ADD COLUMN IF NOT EXISTS owner_id VARCHAR(36)
+    `);
+
+    await pool.query(`
+        ALTER TABLE lowtex_requests
+        DROP CONSTRAINT IF EXISTS lowtex_requests_username_key
+    `);
+
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS lowtex_requests_owner_status_idx
+        ON lowtex_requests (owner_id, status)
+    `);
+
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS lowtex_requests_created_idx
+        ON lowtex_requests (created_at DESC)
     `);
 
     await importLowTex();
