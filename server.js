@@ -8,13 +8,13 @@ const path = require("path");
 const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { pool, initDatabase } = require("./database");
+const createManagerRouter = require("./manager");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const STAFF_USERNAME = process.env.STAFF_USERNAME;
 const STAFF_PASSWORD = process.env.STAFF_PASSWORD;
 const SESSION_SECRET = process.env.SESSION_SECRET;
-
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_REPO = process.env.GITHUB_REPO ||
     "achrozero-owner/callofzero-server";
@@ -161,9 +161,22 @@ app.disable("x-powered-by");
 
 app.use(helmet());
 
-app.use(express.json({
+const standardJsonParser = express.json({
     limit: "16kb"
-}));
+});
+
+app.use((req, res, next) => {
+    const requestPath = req.path.toLowerCase();
+
+    if (
+        requestPath === "/api/manager" ||
+        requestPath.startsWith("/api/manager/")
+    ) {
+        return next();
+    }
+
+    return standardJsonParser(req, res, next);
+});
 
 app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -217,7 +230,7 @@ const loginLimiter = rateLimit({
 });
 
 function requireStaff(req, res, next) {
-    if (!req.session.staff) {
+    if (!req.session || !req.session.staff) {
         return res.status(401).json({
             message: "Unauthorized"
         });
@@ -225,6 +238,15 @@ function requireStaff(req, res, next) {
 
     next();
 }
+
+app.use(
+    "/api/manager",
+    requireStaff,
+    express.json({
+        limit: "7mb"
+    }),
+    createManagerRouter()
+);
 
 function secureEqual(a, b) {
     const first = crypto.createHash("sha256")
@@ -331,6 +353,7 @@ app.get("/api/version", publicLimiter, async (req, res) => {
                 if (parsedUrl.protocol === "https:") {
                     downloadUrl = parsedUrl.href;
                 }
+
             } catch {
                 downloadUrl = "";
             }
@@ -868,6 +891,7 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
         if (client && transaction) {
             try {
                 await client.query("ROLLBACK");
+
             } catch (rollbackError) {
                 console.error(
                     "ROLLBACK ERROR:",
@@ -966,6 +990,13 @@ initDatabase()
             console.log(
                 "GitHub LowTex integration:",
                 GITHUB_TOKEN ? "Configured" : "Not configured"
+            );
+
+            console.log(
+                "COZ Manager integration:",
+                process.env.MANAGER_GITHUB_TOKEN
+                    ? "Configured"
+                    : "Not configured"
             );
         });
     })
