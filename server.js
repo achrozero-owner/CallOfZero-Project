@@ -243,6 +243,12 @@ function validUsername(username) {
         !/[\x00-\x1F\x7F]/.test(username);
 }
 
+function validStaffMessage(message) {
+    return typeof message === "string" &&
+        Array.from(message).length <= 300 &&
+        !/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(message);
+}
+
 function getRequestBody(req) {
     return req.body && typeof req.body === "object"
         ? req.body
@@ -489,13 +495,31 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
         });
     }
 
+    let message = "";
+
+    if (body.message !== undefined && body.message !== null) {
+        if (typeof body.message !== "string") {
+            return res.status(400).json({
+                message: "Invalid message."
+            });
+        }
+
+        message = body.message.trim();
+
+        if (!validStaffMessage(message)) {
+            return res.status(400).json({
+                message: "Message must contain no more than 300 characters and no invalid characters."
+            });
+        }
+    }
+
     try {
         const result = await pool.query(`
-            INSERT INTO lowtex_requests (username)
-            VALUES ($1)
+            INSERT INTO lowtex_requests (username, message)
+            VALUES ($1, $2)
             ON CONFLICT (username) DO NOTHING
             RETURNING id, username, status
-        `, [username]);
+        `, [username, message || null]);
 
         if (!result.rowCount) {
             return res.status(409).json({
@@ -507,11 +531,7 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
 
         const cancelToken = crypto
             .createHmac("sha256", SESSION_SECRET)
-            .update(
-                "lowtex-cancel:" +
-                row.id + ":" +
-                row.username
-            )
+            .update("lowtex-cancel:" + row.id + ":" + row.username)
             .digest("hex");
 
         return res.status(201).json({
@@ -563,11 +583,7 @@ app.post("/api/lowtex/cancel", publicLimiter, async (req, res) => {
 
         const expected = crypto
             .createHmac("sha256", SESSION_SECRET)
-            .update(
-                "lowtex-cancel:" +
-                row.id + ":" +
-                row.username
-            )
+            .update("lowtex-cancel:" + row.id + ":" + row.username)
             .digest("hex");
 
         if (
@@ -583,8 +599,7 @@ app.post("/api/lowtex/cancel", publicLimiter, async (req, res) => {
 
         const removed = await pool.query(`
             DELETE FROM lowtex_requests
-            WHERE id = $1
-            AND status = 'pending'
+            WHERE id = $1 AND status = 'pending'
             RETURNING id
         `, [row.id]);
 
@@ -704,7 +719,7 @@ app.post("/api/staff/logout", requireStaff, (req, res, next) => {
 app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
     try {
         const result = await pool.query(`
-            SELECT id, username, status
+            SELECT id, username, status, message
             FROM lowtex_requests
             ORDER BY created_at DESC
         `);
@@ -715,7 +730,11 @@ app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
 
         const approved = result.rows.filter(
             row => row.status === "approved"
-        );
+        ).map(row => ({
+            id: row.id,
+            username: row.username,
+            status: row.status
+        }));
 
         const denied = result.rows.filter(
             row => row.status === "denied"
