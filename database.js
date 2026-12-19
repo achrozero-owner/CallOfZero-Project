@@ -8,6 +8,131 @@ const pool = new Pool({
     connectionTimeoutMillis: 10000
 });
 
+async function repairLowTexSchema() {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        await client.query(
+            "SELECT pg_advisory_xact_lock(20261221)"
+        );
+
+        await client.query(`
+            CREATE TABLE IF NOT EXISTS lowtex_requests (
+                id BIGSERIAL PRIMARY KEY,
+                username VARCHAR(64) NOT NULL UNIQUE,
+                status VARCHAR(10) NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'approved', 'denied')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        `);
+
+        await client.query(`
+            ALTER TABLE lowtex_requests
+            ADD COLUMN IF NOT EXISTS id BIGSERIAL
+        `);
+
+        await client.query(`
+            ALTER TABLE lowtex_requests
+            ADD COLUMN IF NOT EXISTS username VARCHAR(64)
+        `);
+
+        await client.query(`
+            ALTER TABLE lowtex_requests
+            ADD COLUMN IF NOT EXISTS status VARCHAR(10)
+                NOT NULL DEFAULT 'pending'
+        `);
+
+        await client.query(`
+            ALTER TABLE lowtex_requests
+            ADD COLUMN IF NOT EXISTS created_at
+                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        `);
+
+        await client.query(`
+            ALTER TABLE lowtex_requests
+            ADD COLUMN IF NOT EXISTS updated_at
+                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        `);
+
+        await client.query(`
+            WITH ranked AS (
+                SELECT
+                    ctid,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY username
+                        ORDER BY
+                            updated_at DESC NULLS LAST,
+                            CASE status
+                                WHEN 'approved' THEN 0
+                                WHEN 'pending' THEN 1
+                                WHEN 'denied' THEN 2
+                                ELSE 3
+                            END,
+                            id ASC NULLS LAST
+                    ) AS duplicate_rank
+                FROM lowtex_requests
+                WHERE username IS NOT NULL
+            )
+            DELETE FROM lowtex_requests AS requests
+            USING ranked
+            WHERE requests.ctid = ranked.ctid
+              AND ranked.duplicate_rank > 1
+        `);
+
+        await client.query(`
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            lowtex_requests_username_uidx
+            ON lowtex_requests (username)
+        `);
+
+        await client.query(`
+            CREATE TABLE IF NOT EXISTS migrations (
+                name VARCHAR(100) PRIMARY KEY,
+                completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        `);
+
+        await client.query(`
+            ALTER TABLE migrations
+            ADD COLUMN IF NOT EXISTS name VARCHAR(100)
+        `);
+
+        await client.query(`
+            ALTER TABLE migrations
+            ADD COLUMN IF NOT EXISTS completed_at
+                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        `);
+
+        await client.query("COMMIT");
+
+        console.log("LowTex database schema repaired.");
+
+    } catch (error) {
+        try {
+            await client.query("ROLLBACK");
+        } catch (rollbackError) {
+            console.error(
+                "Schema rollback error:",
+                rollbackError.message
+            );
+        }
+
+        console.error("LowTex schema repair failed:", {
+            message: error.message,
+            code: error.code,
+            detail: error.detail
+        });
+
+        throw error;
+
+    } finally {
+        client.release();
+    }
+}
+
 async function importLowTex() {
     const client = await pool.connect();
 
@@ -37,8 +162,12 @@ async function importLowTex() {
             throw new Error("Missing GitHub configuration");
         }
 
-        const filePath = file.split("/").map(encodeURIComponent).join("/");
-        const url = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+        const filePath = file.split("/")
+            .map(encodeURIComponent)
+            .join("/");
+
+        const url =
+            `https://api.github.com/repos/${repo}/contents/${filePath}`;
 
         const headers = {
             Authorization: `Bearer ${token}`,
@@ -49,7 +178,7 @@ async function importLowTex() {
         };
 
         const approved = await client.query(
-            "SELECT DISTINCT username FROM lowtex_requests WHERE status = 'approved'"
+            "SELECT username FROM lowtex_requests WHERE status = 'approved'"
         );
 
         let mergedUsers;
@@ -67,7 +196,9 @@ async function importLowTex() {
             );
 
             if (!response.ok) {
-                throw new Error(`GitHub read failed: ${response.status}`);
+                throw new Error(
+                    `GitHub read failed: ${response.status}`
+                );
             }
 
             const data = await response.json();
@@ -79,10 +210,11 @@ async function importLowTex() {
             if (
                 !Array.isArray(graphics.users) ||
                 !graphics.users.every(
-                    u => typeof u === "string" &&
-                    u.length > 0 &&
-                    Array.from(u).length <= 64 &&
-                    !/[\x00-\x1F\x7F]/.test(u)
+                    u =>
+                        typeof u === "string" &&
+                        u.length > 0 &&
+                        Array.from(u).length <= 64 &&
+                        !/[\x00-\x1F\x7F]/.test(u)
                 )
             ) {
                 throw new Error("Invalid graphics.json");
@@ -120,7 +252,9 @@ async function importLowTex() {
             }
 
             if (!update.ok) {
-                throw new Error(`GitHub update failed: ${update.status}`);
+                throw new Error(
+                    `GitHub update failed: ${update.status}`
+                );
             }
 
             synced = true;
@@ -134,13 +268,12 @@ async function importLowTex() {
         for (const username of mergedUsers) {
             await client.query(`
                 INSERT INTO lowtex_requests (username, status)
-                SELECT $1, 'approved'
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM lowtex_requests
-                    WHERE LOWER(username) = LOWER($1)
-                    AND status = 'approved'
-                )
+                VALUES ($1, 'approved')
+                ON CONFLICT (username)
+                DO UPDATE SET
+                    status = 'approved',
+                    updated_at = NOW()
+                WHERE lowtex_requests.status <> 'approved'
             `, [username]);
         }
 
@@ -151,55 +284,29 @@ async function importLowTex() {
 
         await client.query("COMMIT");
 
-        console.log(`LowTex import completed: ${mergedUsers.length} players`);
+        console.log(
+            `LowTex import completed: ${mergedUsers.length} players`
+        );
 
     } catch (error) {
-        await client.query("ROLLBACK");
+        try {
+            await client.query("ROLLBACK");
+        } catch (rollbackError) {
+            console.error(
+                "LowTex import rollback error:",
+                rollbackError.message
+            );
+        }
+
         throw error;
+
     } finally {
         client.release();
     }
 }
 
 async function initDatabase() {
-    await pool.query(`
-        CREATE TABLE IF NOT EXISTS lowtex_requests (
-            id BIGSERIAL PRIMARY KEY,
-            username VARCHAR(64) NOT NULL,
-            status VARCHAR(10) NOT NULL DEFAULT 'pending'
-                CHECK (status IN ('pending', 'approved', 'denied')),
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-    `);
-
-    await pool.query(`
-        CREATE TABLE IF NOT EXISTS migrations (
-            name VARCHAR(100) PRIMARY KEY,
-            completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-    `);
-
-    await pool.query(`
-        ALTER TABLE lowtex_requests
-        ADD COLUMN IF NOT EXISTS owner_id VARCHAR(36)
-    `);
-
-    await pool.query(`
-        ALTER TABLE lowtex_requests
-        DROP CONSTRAINT IF EXISTS lowtex_requests_username_key
-    `);
-
-    await pool.query(`
-        CREATE INDEX IF NOT EXISTS lowtex_requests_owner_status_idx
-        ON lowtex_requests (owner_id, status)
-    `);
-
-    await pool.query(`
-        CREATE INDEX IF NOT EXISTS lowtex_requests_created_idx
-        ON lowtex_requests (created_at DESC)
-    `);
-
+    await repairLowTexSchema();
     await importLowTex();
 
     console.log("Database ready");
