@@ -611,6 +611,52 @@ footer {
     }
 }
 
+/* LOWTEX REQUEST STATUS */
+
+.request-status-box {
+    position: relative;
+    display: block;
+    margin-top: 18px;
+    padding: 28px 26px;
+    background: #091321;
+    border: 1px solid #294156;
+    border-left: 5px solid #65d5ff;
+}
+
+.request-status-box h3 {
+    margin: 0 0 12px;
+    color: var(--white);
+    font-family: Impact, "Arial Narrow", sans-serif;
+    font-size: 25px;
+    font-weight: 900;
+    letter-spacing: .3px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.request-status-box .status {
+    margin: 0;
+    color: #91a0b3;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.request-status-box .status.pending {
+    color: var(--yellow);
+}
+
+.request-status-box .status.approved {
+    color: var(--green);
+}
+
+.request-status-box .status.denied {
+    color: var(--red);
+}
+
 @media (max-width: 360px) {
     .panel {
         padding: 17px;
@@ -638,5 +684,13 @@ footer {
 
     .download-info {
         font-size: 11px;
+    }
+
+    .request-status-box {
+        padding: 23px 18px;
+    }
+
+    .request-status-box h3 {
+        font-size: 22px;
     }
 }
