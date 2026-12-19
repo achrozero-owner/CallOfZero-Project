@@ -6,6 +6,8 @@ const rateLimit = require("express-rate-limit");
 const helmet = require("helmet");
 const crypto = require("crypto");
 const path = require("path");
+const { Readable } = require("stream");
+const { pipeline } = require("stream/promises");
 const { pool, initDatabase } = require("./database");
 
 const app = express();
@@ -285,7 +287,7 @@ app.get("/api/version", publicLimiter, async (req, res) => {
                 const parsedUrl = new URL(data.downloadUrl);
 
                 if (parsedUrl.protocol === "https:") {
-                    downloadUrl = data.downloadUrl;
+                    downloadUrl = parsedUrl.href;
                 }
             } catch {
                 downloadUrl = "";
@@ -325,6 +327,118 @@ app.get("/api/version", publicLimiter, async (req, res) => {
         return res.status(503).json({
             message: "Version information unavailable"
         });
+    }
+});
+
+// APK DOWNLOAD PROXY
+
+function isAllowedAPKUrl(value) {
+    try {
+        const url = new URL(value);
+
+        return (
+            url.protocol === "https:" &&
+            url.hostname === "github.com" &&
+            /^\/achrozero-owner\/callofzero-server\/releases\/download\/[^/]+\/[^/]+\.apk$/i.test(url.pathname)
+        );
+
+    } catch {
+        return false;
+    }
+}
+
+app.get("/api/download", publicLimiter, async (req, res) => {
+    const configuredUrl = versionCache?.downloadUrl;
+
+    if (!configuredUrl || !isAllowedAPKUrl(configuredUrl)) {
+        return res.status(503).json({
+            message: "APK download is unavailable."
+        });
+    }
+
+    const controller = new AbortController();
+
+    req.on("aborted", () => {
+        controller.abort();
+    });
+
+    res.on("close", () => {
+        if (!res.writableEnded) {
+            controller.abort();
+        }
+    });
+
+    try {
+        const upstream = await fetch(configuredUrl, {
+            method: "GET",
+            redirect: "follow",
+            cache: "no-store",
+            headers: {
+                "User-Agent": "CallOfZero-Portal"
+            },
+            signal: controller.signal
+        });
+
+        if (!upstream.ok || !upstream.body) {
+            throw new Error(
+                "GitHub download failed: " + upstream.status
+            );
+        }
+
+        const finalHost = new URL(upstream.url).hostname;
+
+        const allowedHosts = [
+            "github.com",
+            "release-assets.githubusercontent.com",
+            "objects.githubusercontent.com",
+            "github-releases.githubusercontent.com"
+        ];
+
+        if (!allowedHosts.includes(finalHost)) {
+            throw new Error("Unexpected download host.");
+        }
+
+        const contentLength =
+            upstream.headers.get("content-length");
+
+        res.status(200);
+
+        res.set({
+            "Content-Type": "application/vnd.android.package-archive",
+            "Content-Disposition": 'attachment; filename="CallOfZero-V4.apk"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff"
+        });
+
+        if (
+            contentLength &&
+            /^\d+$/.test(contentLength)
+        ) {
+            res.set("Content-Length", contentLength);
+        }
+
+        await pipeline(
+            Readable.fromWeb(upstream.body),
+            res
+        );
+
+    } catch (error) {
+        if (controller.signal.aborted) {
+            return;
+        }
+
+        console.error(
+            "APK download proxy error:",
+            error.message
+        );
+
+        if (!res.headersSent) {
+            res.status(502).json({
+                message: "Unable to retrieve APK from GitHub."
+            });
+        } else {
+            res.destroy(error);
+        }
     }
 });
 
