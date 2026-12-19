@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,6 +33,7 @@
             <div class="separator"></div>
             <h3>RELEASE NOTES</h3>
             <p id="releaseNotes" class="release-notes">Loading...</p>
+
             <button id="downloadButton" class="button primary" disabled>
                 DOWNLOAD APK
             </button>
@@ -39,14 +41,17 @@
 
         <section class="panel lowtex-panel">
             <h2>LOWTEX GRAPHICS</h2>
+
             <input id="username" type="text"
                 placeholder="Enter your username"
                 maxlength="64"
                 autocomplete="off"
                 aria-label="Username">
+
             <button id="requestButton" class="button primary">
                 REQUEST LOWTEX
             </button>
+
             <button id="statusButton" class="button secondary">
                 CHECK REQUEST STATUS
             </button>
@@ -62,10 +67,67 @@
             <p id="popupMessage"></p>
             <div id="popupUsername" class="popup-username"></div>
             <div id="popupStatus" class="status"></div>
+
             <button id="popupClose" class="button primary">
                 OKAY
             </button>
         </div>
     </dialog>
+
+    <dialog id="downloadPopup" class="popup"
+        aria-labelledby="downloadTitle">
+
+        <div class="popup-content download-popup-content">
+
+            <h2 id="downloadTitle">
+                DOWNLOADING APK
+            </h2>
+
+            <div id="downloadPercent"
+                class="download-percent">
+                0%
+            </div>
+
+            <div id="downloadProgress"
+                class="download-progress"
+                role="progressbar"
+                aria-label="APK download progress"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0">
+
+                <div id="downloadProgressFill"
+                    class="download-progress-fill">
+                </div>
+
+            </div>
+
+            <div class="download-info">
+
+                <span id="downloadSize">
+                    0 MB / -- MB
+                </span>
+
+                <span id="downloadSpeed">
+                    0 MB/s
+                </span>
+
+            </div>
+
+            <p id="downloadError"
+                class="error-message"
+                role="alert"
+                hidden>
+            </p>
+
+            <button id="cancelDownload"
+                class="button neutral">
+                CANCEL DOWNLOAD
+            </button>
+
+        </div>
+
+    </dialog>
+
 </body>
 </html>
