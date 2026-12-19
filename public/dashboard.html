@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#070d17">
+    <title>Staff Panel - Call Of Zero</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/staff.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="staff-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M12 3 21 7v5c0 5-5 8-9 10-4-2-9-5-9-10V7z"/>
+                <path d="m8 12 3 3 5-6"/>
+            </svg>
+            STAFF PANEL
+        </div>
+
+        <button id="logoutButton" class="logout-button" aria-label="Logout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M10 4H4v16h6"/>
+                <path d="M9 12h12m-5-5 5 5-5 5"/>
+            </svg>
+        </button>
+    </header>
+
+    <main id="dashboard" class="container">
+        <section class="stats">
+            <div class="stat-box">
+                <div id="pendingCount" class="stat-number pending-color">0</div>
+                <div class="stat-label">Pending</div>
+            </div>
+
+            <div class="stat-box">
+                <div id="approvedCount" class="stat-number approved-color">0</div>
+                <div class="stat-label">Approved</div>
+            </div>
+
+            <div class="stat-box">
+                <div id="deniedCount" class="stat-number denied-color">0</div>
+                <div class="stat-label">Denied</div>
+            </div>
+        </section>
+
+        <p id="dashboardError" class="error-message" role="alert" hidden></p>
+
+        <section class="panel">
+            <h2>PENDING REQUESTS</h2>
+
+            <div id="pendingList">
+                <div class="empty-state">Loading...</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>APPROVED PLAYERS (<span id="playerCount">0</span>)</h2>
+
+            <div id="approvedList">
+                <div class="empty-state">Loading...</div>
+            </div>
+        </section>
+    </main>
+
+    <footer>© 2026 ACHROZERO CORP.</footer>
+
+    <dialog id="removePopup" class="popup">
+        <div class="popup-content">
+            <div class="popup-icon warning">!</div>
+
+            <h2>REMOVE PLAYER?</h2>
+
+            <p id="removeMessage"></p>
+
+            <div class="player-actions">
+                <button id="cancelRemove" class="button secondary">
+                    CANCEL
+                </button>
+
+                <button id="confirmRemove" class="button neutral">
+                    REMOVE
+                </button>
+            </div>
+        </div>
+    </dialog>
+</body>
+</html>
