@@ -1,3 +1,4 @@
+
 const loginForm = document.getElementById("loginForm");
 const dashboard = document.getElementById("dashboard");
 
@@ -214,17 +215,20 @@ if (dashboard) {
         }
 
         players.forEach(player => {
-            const row = createElement("div", "player-row");
+            const row = createElement(
+                "div",
+                "player-row approved-player-row"
+            );
 
             const name = createElement(
                 "div",
-                "player-name approved-color",
-                "✓ " + player.username
+                "player-name approved-color approved-player-name",
+                player.username
             );
 
             const actions = createElement(
                 "div",
-                "player-actions"
+                "player-actions approved-player-actions"
             );
 
             const remove = createButton(
