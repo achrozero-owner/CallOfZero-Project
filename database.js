@@ -1,4 +1,3 @@
-
 const { Pool } = require("pg");
 
 const pool = new Pool({
@@ -22,6 +21,7 @@ async function repairLowTexSchema() {
             CREATE TABLE IF NOT EXISTS lowtex_requests (
                 id BIGSERIAL PRIMARY KEY,
                 username VARCHAR(64) NOT NULL UNIQUE,
+                message VARCHAR(300),
                 status VARCHAR(10) NOT NULL DEFAULT 'pending'
                     CHECK (status IN ('pending', 'approved', 'denied')),
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -37,6 +37,11 @@ async function repairLowTexSchema() {
         await client.query(`
             ALTER TABLE lowtex_requests
             ADD COLUMN IF NOT EXISTS username VARCHAR(64)
+        `);
+
+        await client.query(`
+            ALTER TABLE lowtex_requests
+            ADD COLUMN IF NOT EXISTS message VARCHAR(300)
         `);
 
         await client.query(`
@@ -297,6 +302,12 @@ async function importLowTex() {
                 rollbackError.message
             );
         }
+
+        console.error("LowTex import failed:", {
+            message: error.message,
+            code: error.code,
+            detail: error.detail
+        });
 
         throw error;
 
