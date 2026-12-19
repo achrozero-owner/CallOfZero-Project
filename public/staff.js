@@ -1,4 +1,3 @@
-
 const loginForm = document.getElementById("loginForm");
 const dashboard = document.getElementById("dashboard");
 
@@ -164,14 +163,8 @@ if (dashboard) {
 
             const name = createElement(
                 "div",
-                "player-name",
+                "player-name pending-player-name",
                 player.username
-            );
-
-            const status = createElement(
-                "div",
-                "status pending",
-                "PENDING"
             );
 
             const actions = createElement(
@@ -187,12 +180,12 @@ if (dashboard) {
 
             const deny = createButton(
                 "DENY",
-                "neutral",
+                "danger",
                 () => updatePlayer(player.id, "deny")
             );
 
             actions.append(approve, deny);
-            row.append(name, status, actions);
+            row.append(name, actions);
             pendingList.appendChild(row);
         });
     }
@@ -229,8 +222,8 @@ if (dashboard) {
                 min-width: 0;
                 gap: 5px;
                 padding: 12px 9px;
-                background: var(--button);
-                border: 1px solid var(--border);
+                background: var(--border);
+                border: 0;
             `;
 
             const name = createElement(
@@ -375,33 +368,28 @@ if (dashboard) {
         removePopup.close();
     });
 
-    removePopup.addEventListener("close", () => {
-        selectedPlayer = null;
-    });
-
     confirmRemove.addEventListener("click", async () => {
-        if (!selectedPlayer || busy || loading) return;
+        if (!selectedPlayer || busy) return;
 
-        const id = selectedPlayer.id;
+        const player = selectedPlayer;
 
         removePopup.close();
 
-        await updatePlayer(id, "remove");
+        await updatePlayer(player.id, "remove");
+    });
+
+    removePopup.addEventListener("close", () => {
+        selectedPlayer = null;
     });
 
     logoutButton.addEventListener("click", async () => {
         if (busy) return;
 
-        logoutButton.disabled = true;
-
         try {
             await api("/api/staff/logout", {});
-
             window.location.replace("/staff.html");
-
         } catch (error) {
             showError(error.message);
-            logoutButton.disabled = false;
         }
     });
 
@@ -412,4 +400,10 @@ if (dashboard) {
             loadDashboard();
         }
     }, 10000);
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !busy && !removePopup.open) {
+            loadDashboard();
+        }
+    });
 }
