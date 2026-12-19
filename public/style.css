@@ -713,8 +713,8 @@ footer {
     display: grid;
     place-items: center;
     padding: 0;
-    border: 1px solid rgba(255, 69, 69, .35);
-    background: rgba(255, 69, 69, .09);
+    border: 0;
+    background: transparent;
     color: var(--red);
     cursor: pointer;
 }
@@ -725,12 +725,35 @@ footer {
 }
 
 .request-trash:active {
-    background: rgba(255, 69, 69, .22);
+    background: transparent;
+    filter: brightness(1.3);
 }
 
 .request-trash:focus-visible {
     outline: 2px solid var(--red);
     outline-offset: 2px;
+}
+
+/* LOWTEX REMOVE CONFIRMATION */
+
+.request-confirm-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.request-confirm-actions .button {
+    margin-top: 0;
+    flex: 1;
+}
+
+.request-confirm-remove {
+    background: var(--red);
+    color: var(--red);
+}
+
+.request-confirm-remove::before {
+    background: #32151a;
 }
 
 /* RESPONSIVE */
