@@ -13,6 +13,7 @@ async function api(url, data) {
         cache: "no-store",
         signal: AbortSignal.timeout(15000)
     };
+
     if (data !== undefined) {
         options.body = JSON.stringify(data);
     }
@@ -31,6 +32,7 @@ async function api(url, data) {
 
     return result;
 }
+
 if (loginForm) {
     const username = document.getElementById("staffUsername");
     const password = document.getElementById("staffPassword");
@@ -59,6 +61,7 @@ if (loginForm) {
         event.preventDefault();
 
         if (loggingIn) return;
+
         loggingIn = true;
         loginButton.disabled = true;
         loginButton.textContent = "LOGGING IN...";
@@ -75,6 +78,7 @@ if (loginForm) {
         } catch (error) {
             loginError.textContent = error.message;
             loginError.hidden = false;
+
         } finally {
             loggingIn = false;
             loginButton.disabled = false;
@@ -88,6 +92,7 @@ if (loginForm) {
         })
         .catch(() => {});
 }
+
 if (dashboard) {
     const pendingCount = document.getElementById("pendingCount");
     const approvedCount = document.getElementById("approvedCount");
@@ -106,6 +111,7 @@ if (dashboard) {
     let selectedPlayer = null;
     let busy = false;
     let loading = false;
+
     function showError(message) {
         dashboardError.textContent = message;
         dashboardError.hidden = !message;
@@ -124,6 +130,7 @@ if (dashboard) {
 
         return element;
     }
+
     function createButton(text, style, handler) {
         const button = createElement(
             "button",
@@ -139,6 +146,7 @@ if (dashboard) {
 
     function renderPending(players) {
         pendingList.replaceChildren();
+
         if (!players.length) {
             pendingList.appendChild(
                 createElement(
@@ -159,6 +167,7 @@ if (dashboard) {
                 "player-name",
                 player.username
             );
+
             const status = createElement(
                 "div",
                 "status pending",
@@ -175,6 +184,7 @@ if (dashboard) {
                 "success",
                 () => updatePlayer(player.id, "approve")
             );
+
             const deny = createButton(
                 "DENY",
                 "neutral",
@@ -189,7 +199,15 @@ if (dashboard) {
 
     function renderApproved(players) {
         approvedList.replaceChildren();
+
+        approvedList.style.display = "grid";
+        approvedList.style.gridTemplateColumns =
+            "repeat(2, minmax(0, 1fr))";
+        approvedList.style.gap = "10px";
+
         if (!players.length) {
+            approvedList.style.display = "block";
+
             approvedList.appendChild(
                 createElement(
                     "div",
@@ -202,17 +220,31 @@ if (dashboard) {
         }
 
         players.forEach(player => {
-            const row = createElement("div", "player-row");
+            const card = createElement("div", "approved-player-card");
+
+            card.style.cssText = `
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                min-width: 0;
+                gap: 5px;
+                padding: 12px 9px;
+                background: var(--button);
+                border: 1px solid var(--border);
+            `;
+
             const name = createElement(
                 "div",
                 "player-name approved-color",
-                "✓ " + player.username
+                player.username
             );
 
-            const actions = createElement(
-                "div",
-                "player-actions"
-            );
+            name.style.cssText = `
+                min-width: 0;
+                flex: 1;
+                font-size: 13px;
+                overflow-wrap: anywhere;
+            `;
 
             const remove = createElement(
                 "button",
@@ -229,11 +261,10 @@ if (dashboard) {
             remove.style.cssText = `
                 display: grid;
                 place-items: center;
-                width: 36px;
-                height: 36px;
-                min-height: 36px;
+                flex: 0 0 25px;
+                width: 25px;
+                height: 30px;
                 padding: 0;
-                margin: 0;
                 border: 0;
                 background: transparent;
                 color: var(--red);
@@ -243,8 +274,8 @@ if (dashboard) {
             remove.innerHTML = `
                 <svg
                     viewBox="0 0 24 24"
-                    width="20"
-                    height="20"
+                    width="19"
+                    height="19"
                     fill="none"
                     stroke="currentColor"
                     stroke-width="1.8"
@@ -264,9 +295,8 @@ if (dashboard) {
                 openRemovePopup(player);
             });
 
-            actions.appendChild(remove);
-            row.append(name, actions);
-            approvedList.appendChild(row);
+            card.append(name, remove);
+            approvedList.appendChild(card);
         });
     }
 
@@ -277,6 +307,7 @@ if (dashboard) {
 
         try {
             const result = await api("/api/staff/requests");
+
             pendingCount.textContent = result.counts.pending;
             approvedCount.textContent = result.counts.approved;
             deniedCount.textContent = result.counts.denied;
@@ -294,6 +325,7 @@ if (dashboard) {
             loading = false;
         }
     }
+
     async function updatePlayer(id, action) {
         if (busy || loading) return;
 
@@ -315,6 +347,7 @@ if (dashboard) {
 
         } catch (error) {
             showError(error.message);
+
         } finally {
             busy = false;
 
@@ -336,6 +369,7 @@ if (dashboard) {
 
         removePopup.showModal();
     }
+
     cancelRemove.addEventListener("click", () => {
         removePopup.close();
     });
@@ -356,6 +390,7 @@ if (dashboard) {
 
     logoutButton.addEventListener("click", async () => {
         if (busy) return;
+
         logoutButton.disabled = true;
 
         try {
