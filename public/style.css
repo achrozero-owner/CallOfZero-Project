@@ -645,15 +645,15 @@ footer {
     text-align: left;
 }
 
-.request-status-box .status.pending {
+.request-status-box .status-value.pending {
     color: var(--yellow);
 }
 
-.request-status-box .status.approved {
+.request-status-box .status-value.approved {
     color: var(--green);
 }
 
-.request-status-box .status.denied {
+.request-status-box .status-value.denied {
     color: var(--red);
 }
 
