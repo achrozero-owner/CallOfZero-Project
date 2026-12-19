@@ -428,8 +428,6 @@ footer {
     height: 23px;
 }
 
-/* DASHBOARD STATS */
-
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -523,8 +521,6 @@ footer {
     text-align: center;
 }
 
-/* APPROVED PLAYERS */
-
 .approved-player-row {
     padding: 18px 0;
 }
@@ -544,8 +540,6 @@ footer {
 .approved-player-actions .button {
     width: min(100%, 190px);
 }
-
-/* DOWNLOAD POPUP */
 
 #downloadPopup {
     width: min(calc(100% - 36px), 420px);
@@ -642,8 +636,6 @@ footer {
     }
 }
 
-/* LOWTEX REQUEST STATUS BOXES */
-
 .request-status-list {
     display: grid;
     gap: 12px;
@@ -718,7 +710,7 @@ footer {
     cursor: pointer;
 }
 
-.lowtex-panel .request-trash svg {
+.request-trash svg {
     width: 24px;
     height: 24px;
 }
@@ -732,8 +724,6 @@ footer {
     outline: 2px solid var(--red);
     outline-offset: 2px;
 }
-
-/* LOWTEX REMOVE CONFIRMATION */
 
 .request-confirm-actions {
     display: flex;
@@ -754,8 +744,6 @@ footer {
 .request-confirm-remove::before {
     background: #32151a;
 }
-
-/* RESPONSIVE */
 
 @media (max-width: 360px) {
     .panel {
@@ -840,7 +828,53 @@ footer {
     z-index: -1;
 }
 
-.approved-player-card .remove-icon-button svg {
-    width: 19px;
-    height: 19px;
+.message-toggle,
+.staff-message-input {
+    box-sizing: border-box;
+    width: 100%;
+    background: #080f1b;
+    color: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    font: inherit;
+    margin-top: 8px;
+    padding: 12px;
+}
+
+.message-toggle {
+    color: var(--cyan);
+    font-size: 23px;
+    line-height: 1;
+    cursor: pointer;
+    min-height: 48px;
+}
+
+.staff-message-input {
+    resize: vertical;
+    min-height: 80px;
+    font-size: 14px;
+    outline: none;
+}
+
+.staff-message-input[hidden] {
+    display: none;
+}
+
+.staff-message-input::placeholder {
+    color: #687c93;
+}
+
+.staff-message-input:focus {
+    border-color: var(--cyan);
+}
+
+.pending-player-message {
+    color: var(--white);
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 8px 0;
+    padding: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
 }
