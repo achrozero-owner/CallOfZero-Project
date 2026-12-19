@@ -235,14 +235,15 @@ if (dashboard) {
 
             const name = createElement(
                 "div",
-                "player-name approved-color",
+                "player-name",
                 player.username
             );
 
             name.style.cssText = `
                 min-width: 0;
                 flex: 1;
-                font-size: 13px;
+                font-size: 14px;
+                color: var(--white);
                 overflow-wrap: anywhere;
             `;
 
