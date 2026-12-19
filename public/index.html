@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -46,6 +45,9 @@
                 maxlength="64"
                 autocomplete="off"
                 aria-label="Username">
+
+            <button id="messageToggle" class="message-toggle" type="button" aria-label="Add message to staff" aria-expanded="false" aria-controls="staffMessage">+</button>
+            <textarea id="staffMessage" class="staff-message-input" placeholder="Message to staff" aria-label="Message to staff" maxlength="300" rows="3" hidden></textarea>
 
             <button id="requestButton" class="button primary">
                 REQUEST LOWTEX
