@@ -1,4 +1,3 @@
-
 const express = require("express");
 const session = require("express-session");
 const PgStore = require("connect-pg-simple")(session);
@@ -286,8 +285,6 @@ function handleDatabaseError(error, res) {
     });
 }
 
-// VERSION API
-
 let versionCache = null;
 let versionCacheTime = 0;
 
@@ -368,8 +365,6 @@ app.get("/api/version", publicLimiter, async (req, res) => {
         });
     }
 });
-
-// APK DOWNLOAD PROXY
 
 function isAllowedAPKUrl(value) {
     try {
@@ -481,8 +476,6 @@ app.get("/api/download", publicLimiter, async (req, res) => {
     }
 });
 
-// LOWTEX REQUEST
-
 app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
     const body = getRequestBody(req);
 
@@ -501,7 +494,7 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
             INSERT INTO lowtex_requests (username)
             VALUES ($1)
             ON CONFLICT (username) DO NOTHING
-            RETURNING username, status
+            RETURNING id, username, status
         `, [username]);
 
         if (!result.rowCount) {
@@ -510,7 +503,22 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
             });
         }
 
-        return res.status(201).json(result.rows[0]);
+        const row = result.rows[0];
+
+        const cancelToken = crypto
+            .createHmac("sha256", SESSION_SECRET)
+            .update(
+                "lowtex-cancel:" +
+                row.id + ":" +
+                row.username
+            )
+            .digest("hex");
+
+        return res.status(201).json({
+            username: row.username,
+            status: row.status,
+            cancelToken
+        });
 
     } catch (error) {
         console.error("LOWTEX REQUEST ERROR:", error);
@@ -519,7 +527,81 @@ app.post("/api/lowtex/request", publicLimiter, async (req, res) => {
     }
 });
 
-// LOWTEX STATUS
+app.post("/api/lowtex/cancel", publicLimiter, async (req, res) => {
+    const body = getRequestBody(req);
+
+    const username = typeof body.username === "string"
+        ? body.username.trim()
+        : "";
+
+    const token = body.cancelToken;
+
+    if (
+        !validUsername(username) ||
+        typeof token !== "string" ||
+        !/^[a-f0-9]{64}$/.test(token)
+    ) {
+        return res.status(403).json({
+            message: "Cancellation authorization unavailable."
+        });
+    }
+
+    try {
+        const result = await pool.query(`
+            SELECT id, username, status
+            FROM lowtex_requests
+            WHERE username = $1
+        `, [username]);
+
+        if (!result.rowCount) {
+            return res.json({
+                success: true
+            });
+        }
+
+        const row = result.rows[0];
+
+        const expected = crypto
+            .createHmac("sha256", SESSION_SECRET)
+            .update(
+                "lowtex-cancel:" +
+                row.id + ":" +
+                row.username
+            )
+            .digest("hex");
+
+        if (
+            !crypto.timingSafeEqual(
+                Buffer.from(token, "hex"),
+                Buffer.from(expected, "hex")
+            )
+        ) {
+            return res.status(403).json({
+                message: "Cancellation authorization unavailable."
+            });
+        }
+
+        const removed = await pool.query(`
+            DELETE FROM lowtex_requests
+            WHERE id = $1
+            AND status = 'pending'
+            RETURNING id
+        `, [row.id]);
+
+        if (!removed.rowCount) {
+            return res.status(409).json({
+                message: "Request is no longer pending. Refresh its status."
+            });
+        }
+
+        return res.json({
+            success: true
+        });
+
+    } catch (error) {
+        return handleDatabaseError(error, res);
+    }
+});
 
 app.post("/api/lowtex/status", publicLimiter, async (req, res) => {
     const body = getRequestBody(req);
@@ -555,8 +637,6 @@ app.post("/api/lowtex/status", publicLimiter, async (req, res) => {
         return handleDatabaseError(error, res);
     }
 });
-
-// STAFF LOGIN
 
 app.post("/api/staff/login", loginLimiter, (req, res, next) => {
     const body = getRequestBody(req);
@@ -599,15 +679,11 @@ app.post("/api/staff/login", loginLimiter, (req, res, next) => {
     });
 });
 
-// STAFF SESSION
-
 app.get("/api/staff/session", requireStaff, (req, res) => {
     res.json({
         authenticated: true
     });
 });
-
-// STAFF LOGOUT
 
 app.post("/api/staff/logout", requireStaff, (req, res, next) => {
     req.session.destroy(error => {
@@ -624,8 +700,6 @@ app.post("/api/staff/logout", requireStaff, (req, res, next) => {
         });
     });
 });
-
-// STAFF REQUESTS
 
 app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
     try {
@@ -661,8 +735,6 @@ app.get("/api/staff/requests", requireStaff, async (req, res, next) => {
         next(error);
     }
 });
-
-// STAFF APPROVE / DENY / REMOVE
 
 app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
     const id = req.params.id;
@@ -807,8 +879,6 @@ app.post("/api/staff/requests/:id", requireStaff, async (req, res, next) => {
     }
 });
 
-// DASHBOARD
-
 app.get("/dashboard.html", (req, res) => {
     if (!req.session.staff) {
         return res.redirect("/staff.html");
@@ -821,16 +891,12 @@ app.get("/dashboard.html", (req, res) => {
     );
 });
 
-// STATIC FILES
-
 app.use(express.static(
     path.join(__dirname, "public"),
     {
         redirect: false
     }
 ));
-
-// ERROR HANDLER
 
 app.use((error, req, res, next) => {
     console.error("SERVER ERROR:", {
@@ -872,8 +938,6 @@ app.use((error, req, res, next) => {
         message: "Internal server error"
     });
 });
-
-// START SERVER
 
 initDatabase()
     .then(() => {
