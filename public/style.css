@@ -1,4 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
+@font-face {
+    font-family: 'Orbitron';
+    src: url('/fonts/xxabcqq.ttf') format('truetype');
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+}
 
 :root {
     --bg: #070d17;
@@ -13,7 +19,7 @@
     --green: #45d998;
     --gray: #8c99aa;
     --red: #ff4545;
-    --font: 'Audiowide', Arial, sans-serif;
+    --font: 'Orbitron', Arial, sans-serif;
     --cut: polygon(
         12px 0,
         100% 0,
