@@ -1,4 +1,3 @@
-
 const express = require("express");
 const session = require("express-session");
 const PgStore = require("connect-pg-simple")(session);
@@ -426,29 +425,6 @@ function isAllowedAPKUrl(value) {
     }
 }
 
-app.get("/api/downloads", publicLimiter, async (req, res) => {
-    try {
-        const result = await pool.query(`
-            SELECT total
-            FROM apk_download_stats
-            WHERE id = 1
-        `);
-
-        return res.json({
-            downloads: result.rowCount
-                ? Number(result.rows[0].total)
-                : 0
-        });
-
-    } catch (error) {
-        console.error("DOWNLOAD COUNT ERROR:", error);
-
-        return res.status(503).json({
-            message: "Download count unavailable."
-        });
-    }
-});
-
 app.get("/api/download", publicLimiter, async (req, res) => {
     const configuredUrl = versionCache?.downloadUrl;
 
@@ -523,16 +499,6 @@ app.get("/api/download", publicLimiter, async (req, res) => {
             Readable.fromWeb(upstream.body),
             res
         );
-
-        try {
-            await pool.query(`
-                UPDATE apk_download_stats
-                SET total = total + 1
-                WHERE id = 1
-            `);
-        } catch (error) {
-            console.error("DOWNLOAD COUNT UPDATE ERROR:", error);
-        }
 
     } catch (error) {
         if (controller.signal.aborted) {
