@@ -1,3 +1,4 @@
+
 const { Pool } = require("pg");
 
 const pool = new Pool({
@@ -111,9 +112,24 @@ async function repairLowTexSchema() {
                 TIMESTAMPTZ NOT NULL DEFAULT NOW()
         `);
 
+        await client.query(`
+            CREATE TABLE IF NOT EXISTS apk_download_stats (
+                id SMALLINT PRIMARY KEY CHECK (id = 1),
+                total BIGINT NOT NULL DEFAULT 0
+                    CHECK (total >= 0)
+            )
+        `);
+
+        await client.query(`
+            INSERT INTO apk_download_stats (id, total)
+            VALUES (1, 0)
+            ON CONFLICT (id) DO NOTHING
+        `);
+
         await client.query("COMMIT");
 
         console.log("LowTex database schema repaired.");
+        console.log("APK download counter ready.");
 
     } catch (error) {
         try {
