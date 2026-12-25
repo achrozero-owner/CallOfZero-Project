@@ -162,15 +162,15 @@ app.disable("x-powered-by");
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {
-            styleSrc: [
+            "style-src": [
                 "'self'",
                 "'unsafe-inline'",
                 "https://fonts.googleapis.com"
             ],
-            fontSrc: [
+            "font-src": [
                 "'self'",
-                "https://fonts.gstatic.com",
-                "data:"
+                "data:",
+                "https://fonts.gstatic.com"
             ]
         }
     }
