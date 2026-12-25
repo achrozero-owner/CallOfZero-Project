@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
+
 :root {
     --bg: #070d17;
     --panel: #0d1624;
@@ -11,6 +13,7 @@
     --green: #45d998;
     --gray: #8c99aa;
     --red: #ff4545;
+    --font: 'Audiowide', Arial, sans-serif;
     --cut: polygon(
         12px 0,
         100% 0,
@@ -38,11 +41,14 @@ body {
     flex-direction: column;
     background: var(--bg);
     color: var(--white);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font);
+    font-weight: 400;
 }
 
 button,
-input {
+input,
+textarea,
+select {
     font: inherit;
 }
 
@@ -78,7 +84,7 @@ button:disabled {
 
 .brand {
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 400;
     letter-spacing: 1.3px;
 }
 
@@ -88,7 +94,7 @@ button:disabled {
     gap: 7px;
     color: var(--cyan);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: 1px;
 }
 
@@ -125,9 +131,9 @@ button:disabled {
 
 h1 {
     margin: 22px 0 10px;
-    font-size: clamp(27px, 7vw, 44px);
-    font-weight: 900;
-    letter-spacing: 3px;
+    font-size: clamp(24px, 6.5vw, 44px);
+    font-weight: 400;
+    letter-spacing: 2px;
 }
 
 .title-line {
@@ -165,13 +171,14 @@ h1 {
 h2 {
     margin: 0 0 16px;
     font-size: 17px;
-    font-weight: 800;
+    font-weight: 400;
     letter-spacing: 1.4px;
 }
 
 h3 {
     margin: 16px 0 10px;
     font-size: 12px;
+    font-weight: 400;
     letter-spacing: 1.5px;
     color: var(--cyan);
 }
@@ -208,10 +215,11 @@ h3 {
     border: 0;
     clip-path: var(--cut);
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 400;
     letter-spacing: 1px;
     color: var(--white);
     background: var(--border);
+    text-align: center;
 }
 
 .button::before {
@@ -301,6 +309,7 @@ footer {
     color: var(--white);
     background: var(--cyan);
     clip-path: var(--cut);
+    font-family: var(--font);
 }
 
 .popup::backdrop {
@@ -342,13 +351,13 @@ footer {
 
 .popup-username {
     margin: 18px 0 8px;
-    font-weight: 700;
+    font-weight: 400;
     overflow-wrap: anywhere;
 }
 
 .status {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 400;
     letter-spacing: 1px;
 }
 
@@ -442,6 +451,7 @@ footer {
     clip-path: var(--cut);
     padding: 17px 8px;
     text-align: center;
+    min-width: 0;
 }
 
 .stat-box::before {
@@ -460,13 +470,14 @@ footer {
 
 .stat-number {
     font-size: 25px;
-    font-weight: 800;
+    font-weight: 400;
 }
 
 .stat-label {
     font-size: 10px;
     color: var(--muted);
     margin-top: 7px;
+    overflow-wrap: anywhere;
 }
 
 .pending-color {
@@ -492,7 +503,7 @@ footer {
 
 .player-name {
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 400;
     overflow-wrap: anywhere;
 }
 
@@ -554,7 +565,7 @@ footer {
     margin: 0 0 22px;
     color: var(--cyan);
     font-size: 17px;
-    font-weight: 800;
+    font-weight: 400;
     letter-spacing: 1.5px;
 }
 
@@ -562,7 +573,7 @@ footer {
     margin-bottom: 20px;
     color: var(--cyan);
     font-size: 42px;
-    font-weight: 900;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
     line-height: 1;
 }
@@ -663,9 +674,9 @@ footer {
 .request-status-box h3 {
     margin: 0 0 7px;
     color: var(--white);
-    font-family: Impact, "Arial Narrow", sans-serif;
+    font-family: var(--font);
     font-size: 21px;
-    font-weight: 900;
+    font-weight: 400;
     letter-spacing: .3px;
     line-height: 1.2;
     overflow-wrap: anywhere;
@@ -674,9 +685,9 @@ footer {
 .request-status-box .status {
     margin: 0;
     color: #91a0b3;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font);
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: .4px;
     line-height: 1.5;
     text-align: left;
@@ -751,7 +762,8 @@ footer {
     }
 
     .brand {
-        font-size: 12px;
+        font-size: 11px;
+        letter-spacing: .7px;
     }
 
     .topbar {
@@ -759,7 +771,7 @@ footer {
     }
 
     h1 {
-        letter-spacing: 2px;
+        letter-spacing: 1px;
     }
 
     .download-popup-content {
