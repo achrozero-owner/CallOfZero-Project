@@ -1,8 +1,6 @@
-
 const versionText = document.getElementById("version");
 const releaseNotes = document.getElementById("releaseNotes");
 const downloadButton = document.getElementById("downloadButton");
-const downloadCount = document.getElementById("downloadCount");
 const messageToggle = document.getElementById("messageToggle");
 const staffMessage = document.getElementById("staffMessage");
 
@@ -86,21 +84,6 @@ async function api(url, data) {
     }
 
     return result;
-}
-
-async function loadDownloadCount() {
-    try {
-        const result = await api("/api/downloads");
-
-        if (downloadCount) {
-            downloadCount.textContent =
-                Number(result.downloads || 0).toLocaleString();
-        }
-    } catch (error) {
-        if (downloadCount) {
-            downloadCount.textContent = "--";
-        }
-    }
 }
 
 async function loadVersion() {
@@ -721,8 +704,6 @@ async function startDownload() {
         downloadSpeed.textContent = "COMPLETE";
         cancelDownload.textContent = "CLOSE";
 
-        await loadDownloadCount();
-
     } catch (error) {
         if (error.name === "AbortError") {
             downloadTitle.textContent = "DOWNLOAD CANCELLED";
@@ -817,19 +798,16 @@ requestRemovePopup.addEventListener("close", () => {
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
         refreshRequestStatuses();
-        loadDownloadCount();
     }
 });
 
 restoreRequestStatuses();
 
 loadVersion();
-loadDownloadCount();
 
 setInterval(() => {
     if (!document.hidden && !downloading) {
         loadVersion();
-        loadDownloadCount();
     }
 }, 60000);
 
